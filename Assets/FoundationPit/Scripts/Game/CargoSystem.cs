@@ -173,6 +173,7 @@ namespace FoundationPit.Game
                 v.Uid = -1;
             }
             Loose.Remove(v);
+            v.Go.transform.SetParent(world, true);
             if (v.Body != null) Object.Destroy(v.Body);
             v.Body = null;
             foreach (var c in v.Go.GetComponentsInChildren<Collider>()) c.enabled = false;

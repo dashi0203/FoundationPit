@@ -204,7 +204,7 @@ namespace FoundationPit.Game
             }
             else
             {
-                var steelMat = Mats.Textured("tex_steel_plate", new Color(0.35f, 0.34f, 0.32f));
+                var steelMat = Mats.Textured("tex_checker_plate", new Color(0.35f, 0.34f, 0.32f));
                 MeshKit.MakeBox("Lip", new Vector3(4f, 0.1f, WorldLayout.LandingLip), steelMat, root, new Vector3(0f, -0.05f, WorldLayout.LandingLip * 0.5f), false, 1f);
                 var rail = Mats.Solid(new Color(0.7f, 0.56f, 0.12f));
                 MeshKit.MakeBox("RailL", new Vector3(0.05f, 1.0f, WorldLayout.LandingLip), rail, root, new Vector3(2f, 0.5f, WorldLayout.LandingLip * 0.5f), true);
@@ -257,7 +257,7 @@ namespace FoundationPit.Game
 
         static void BuildPlaceholderPlatform(Transform p)
         {
-            MeshKit.MakeBox("Deck", new Vector3(3f, 0.25f, 3f), Mats.Textured("tex_steel_plate", new Color(0.38f, 0.37f, 0.35f)), p, new Vector3(0f, -0.125f, 0f), false, 0.5f);
+            MeshKit.MakeBox("Deck", new Vector3(3f, 0.25f, 3f), Mats.Textured("tex_checker_plate", new Color(0.38f, 0.37f, 0.35f)), p, new Vector3(0f, -0.125f, 0f), false, 0.5f);
             var y = Mats.Solid(new Color(0.75f, 0.6f, 0.12f));
             MeshKit.MakeBox("RailBack", new Vector3(3f, 0.05f, 0.05f), y, p, new Vector3(0f, 1.08f, -1.5f), false);
             MeshKit.MakeBox("RailLeft", new Vector3(0.05f, 0.05f, 3f), y, p, new Vector3(1.5f, 1.08f, 0f), false);

@@ -233,7 +233,7 @@ namespace FoundationPit.Game
                 PointLight(Root, lamp.transform.TransformPoint(new Vector3(0f, 5.6f, 0.8f)), new Color(1f, 0.82f, 0.55f), 13f, 1.3f);
             }
             for (int i = 0; i < 8; i++) Place("power_pole", new Vector3(50f + i * 9f, 0f, 104f - i * 2f), 0f, new Vector3(0.3f, 9f, 0.3f), new Color(0.35f, 0.28f, 0.2f));
-            for (int i = 0; i < 5; i++) Place("fence", new Vector3(40f, 0f, 64f + i * 2f), 90f, new Vector3(2f, 1.2f, 0.1f), new Color(0.35f, 0.28f, 0.2f));
+            for (int i = 0; i < 5; i++) Place("fence", new Vector3(48f + i * 2f, 0f, 66f), 0f, new Vector3(2f, 1.2f, 0.1f), new Color(0.35f, 0.28f, 0.2f)); // 小屋东南边，别挡门
             var rng = new System.Random(4);
             for (int i = 0; i < 22; i++)
             {
