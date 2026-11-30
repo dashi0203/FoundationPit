@@ -338,10 +338,10 @@
   <rect x="266" y="190" width="40" height="18" fill="#7f8a79" stroke="#5d6166"/>
   <text x="286" y="222" font-size="11" fill="#5d6166" text-anchor="middle">控制台</text>
 
-  <!-- 四个表盘：远左 4 / 远右 3 / 近左 1 / 近右 2 -->
+  <!-- 四个表盘：左后 4 / 右后 3 / 左前 1 / 右前 2（护栏门一侧为前，和图 2 一致） -->
   <use href="#wg" x="200" y="262"/><use href="#wg" x="372" y="262"/>
   <use href="#wg" x="200" y="392"/><use href="#wg" x="372" y="392"/>
-  <!-- 指针：远左在黄区（示例：正在积热），其余在白区 -->
+  <!-- 指针：左后在黄区（示例：正在积热），其余在白区 -->
   <g stroke="var(--ink)" stroke-width="3" stroke-linecap="round">
     <line x1="200" y1="262" x2="232" y2="232"/>
     <line x1="372" y1="262" x2="356" y2="226"/>
@@ -349,8 +349,8 @@
     <line x1="372" y1="392" x2="348" y2="366"/>
   </g>
   <g font-size="12" fill="#333" text-anchor="middle">
-    <text x="200" y="292">远左 · 4</text><text x="372" y="292">远右 · 3</text>
-    <text x="200" y="422">近左 · 1</text><text x="372" y="422">近右 · 2</text>
+    <text x="200" y="292">左后 · 4</text><text x="372" y="292">右后 · 3</text>
+    <text x="200" y="422">左前 · 1</text><text x="372" y="422">右前 · 2</text>
   </g>
   <!-- 热量灯 -->
   <circle cx="250" cy="318" r="16" fill="#f2a900" opacity="0.35"/>
@@ -488,7 +488,7 @@
     <text x="0" y="0" class="lbb">仪表（只读）</text>
     <text x="0" y="26" class="lbs">A 稳车表盘 2 × 2：每个角一台稳车，白 / 黄 / 红三段</text>
     <text x="0" y="48" class="lbs">　 下面的热量灯：黄区开始变亮，快跳闸时闪，跳闸后常亮</text>
-    <text x="0" y="70" class="lbs">　 （图中示例：远左角正在积热）</text>
+    <text x="0" y="70" class="lbs">　 （图中示例：左后角正在积热）</text>
     <text x="0" y="92" class="lbs">B 机械深度计数器（参考 УГН-1），红色一位 = 0.5 m</text>
     <text x="0" y="114" class="lbs">C 电源灯　D 立柱深度指示器：铃在限位夹前 10 m 敲响</text>
   </g>
