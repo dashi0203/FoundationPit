@@ -226,7 +226,7 @@ def headframe():
     yd = 22.03
     railing(m, (-3.4, yd, zt - 0.03), (3.4, yd, zt - 0.03), 1.1, R, spacing=1.4)
     for sx in (-1, 1):
-        railing(m, (sx * 3.4, yd, zt - 0.03), (sx * 3.4, yd, 11.2), 1.1, R, spacing=1.5)
+        railing(m, (sx * 3.4, yd, zt - 0.03), (sx * 3.4, yd, 11.2), 1.1, R, spacing=1.5, end_posts=(False, False))  # 角柱由前后两段出
     railing(m, (-3.4, yd, 11.2), (3.4, yd, 11.2), 1.1, R, spacing=1.4)
     for sx in (-1, 1):  # 钢缆槽两边的低护栏（0.5 m）
         railing(m, (sx * 1.0, yd, zt), (sx * 1.0, yd, 2.75), 0.5, R, spacing=1.6, toe=0, mid=False)
