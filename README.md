@@ -2,7 +2,7 @@
 
 第一人称 PSX 风格的地下垂直探索 + 实体物流原型。Unity 6 + URP。场景全部由代码搭建：**打开任意场景点 Play 就能玩**。
 
-**怎么玩：看 `Docs/Manual.md`（说明书）。**
+**怎么玩：看 `Docs/Manual.md`（说明书）和 `Docs/PlatformManual.md`（升降平台操作手册）。**
 
 设计讨论和示意图见 `Docs/`：
 - `Docs/Prototype/Spec.md`：世界布局、坐标约定、美术资产清单（美术和代码之间的约定）
