@@ -1,6 +1,6 @@
 # FoundationPit — 给 Claude 的项目说明
 
-- 第一人称 PSX 风格的地下垂直探索 + 实体物流游戏原型，Unity 6（6000.3.x）+ URP。设计讨论的结论见 `Docs/`（`Prototype/Spec.md` 是美术和代码的约定，`Diagrams/` 是平台和控制台的示意图）。
+- 第一人称 PSX 风格的地下垂直探索 + 实体物流游戏原型，Unity 6（6000.3.x）+ URP。**设计见 `Docs/GDD.md`（每条标了 定 / 原型 / 待测 / 未做），进度和待办见 `Docs/DevLog.md`（每次会话结束前追加一节）**；`Prototype/Spec.md` 是美术和代码的约定，`Diagrams/` 是平台和控制台的示意图。设计有了新结论要同步 GDD。
 - 用户是一个人开发。回复、文档、代码注释用中文；**游戏内文字（界面、提示、物品名）在代码里一律写英文**；场景里的招牌 / 铭牌是俄文（贴图）。
 - **三种语言**（English / 简体中文 / Русский，F2 开发者菜单切换）：代码里的游戏文字一律经过 `Loc.T("...")` / `Loc.F("模板 {0}", …)`，英文本身就是键；译文在 `Resources/FoundationPit/Lang/{zh-Hans,ru}.txt`。**加了或改了游戏文字，跑 `python3 Tools/Loc/extract.py` 补表并把译文填上，`--check` 必须通过。**游戏里的实体手册（Tab 背包里那本）正文在 `Resources/FoundationPit/Manual/platform_{en,zh-Hans,ru}.txt`（页之间用单独一行 `---` 分开），改了三份一起改，并同步 `Docs/PlatformManual.md`。
 - 尺度：1 单位 = 1 m。平台网格 1 大格 = 0.5 m，体素也是 0.5 m。说长度写 m。

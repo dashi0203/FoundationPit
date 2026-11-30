@@ -5,6 +5,8 @@
 **怎么玩：看 `Docs/Manual.md`（说明书）和 `Docs/PlatformManual.md`（升降平台操作手册）。**
 
 设计讨论和示意图见 `Docs/`：
+- `Docs/GDD.md`：游戏设计文档（设计讨论的结论）
+- `Docs/DevLog.md`：开发日志（进度、待验证、下一步）
 - `Docs/Prototype/Spec.md`：世界布局、坐标约定、美术资产清单（美术和代码之间的约定）
 - `Docs/Diagrams/`：竖井剖面、平台俯视、控制台布局
 - `Docs/Prototype/TestChecklist.md`：在 Unity 里逐项验证的清单
