@@ -1,6 +1,6 @@
 # 给 Codex 的同步模板
 
-每次推送更新后，回复结尾原样附上下面这段（模板前注明这次的最新提交号和提交信息）。用户用本地 Codex 把本地工程同步到开发分支；模板只做 fetch / switch / ff-only merge 和核对，不让 Codex 改任何文件。
+每次推送更新后，回复结尾原样附上下面这段，放在一个 ```text 代码框里（代码框前注明这次的最新提交号和提交信息）。用户用本地 Codex 把本地工程同步到开发分支；模板只做 fetch / switch / ff-only merge 和核对，不让 Codex 改任何文件。
 
 本地工程目录：`D:\Unity\Project\FoundationPit`（用户确认后改成实际路径）。开发分支：`claude/clever-mendel-pzrqic`。
 
