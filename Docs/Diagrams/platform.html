@@ -289,153 +289,227 @@
 <div class="fig" id="fig3">
 <svg width="1100" height="980" viewBox="0 0 1100 980">
   <defs>
-    <radialGradient id="dial" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#fbfaf5"/><stop offset="1" stop-color="#dcd8cc"/></radialGradient>
+    <radialGradient id="dial" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#fbfaf5"/><stop offset="1" stop-color="#d9d4c6"/></radialGradient>
+    <linearGradient id="alu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4e6e8"/><stop offset="1" stop-color="#c3c7cb"/></linearGradient>
+    <radialGradient id="hot" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ffe9a8"/><stop offset="0.5" stop-color="#f2a900"/><stop offset="1" stop-color="#9a5a00"/></radialGradient>
     <pattern id="hammer" width="9" height="9" patternUnits="userSpaceOnUse">
       <rect width="9" height="9" fill="var(--console)"/><circle cx="2" cy="3" r="1.6" fill="#768470"/><circle cx="7" cy="7" r="1.4" fill="#66725f"/>
     </pattern>
-    <g id="tg">
-      <circle cx="0" cy="0" r="40" fill="url(#dial)" stroke="var(--bakelite)" stroke-width="5"/>
-      <path d="M-30,15 A34,34 0 1 1 30,15" stroke="#888" stroke-width="2" fill="none"/>
-      <path d="M20,-20 A34,34 0 0 1 30,15" stroke="var(--stop)" stroke-width="4" fill="none"/>
+    <!-- 稳车表盘：白 / 黄 / 红三段 -->
+    <g id="wg">
+      <circle r="48" fill="url(#dial)" stroke="var(--bakelite)" stroke-width="6"/>
+      <path d="M-29.4,29.4 A41.6,41.6 0 0 1 21.2,-35.8" stroke="#9a9a9a" stroke-width="3" fill="none"/>
+      <path d="M21.2,-35.8 A41.6,41.6 0 0 1 39.1,-14.2" stroke="#e0a800" stroke-width="5" fill="none"/>
+      <path d="M39.1,-14.2 A41.6,41.6 0 0 1 35.8,21.2" stroke="var(--stop)" stroke-width="5" fill="none"/>
+      <g stroke="#555" stroke-width="1.5">
+        <line x1="-27" y1="27" x2="-22" y2="22"/><line x1="-38" y1="0" x2="-31" y2="0"/><line x1="-27" y1="-27" x2="-22" y2="-22"/>
+        <line x1="0" y1="-38" x2="0" y2="-31"/><line x1="27" y1="-27" x2="22" y2="-22"/>
+      </g>
+      <circle r="5" fill="var(--bakelite)"/>
     </g>
+    <g id="lampOff"><circle r="10" fill="#4a3a12" stroke="var(--bakelite)" stroke-width="3"/><circle cx="-3" cy="-3" r="3" fill="#7a6630"/></g>
     <g id="num"><circle r="14" fill="#e07b1a" stroke="#fff" stroke-width="2"/></g>
     <g id="ins"><circle r="12" fill="#f4f1ea" stroke="#555" stroke-width="1.5"/></g>
   </defs>
-  <text x="40" y="44" class="t1">图 3　控制台正面布局（5 个操作件）</text>
-  <text x="40" y="70" class="t2">橙色编号 = 要动手操作的 5 个控件；灰色字母 = 只读的仪表。苏式风格：锤纹漆铸铁外壳、黑色胶木手柄、铝铭牌。</text>
+
+  <text x="40" y="44" class="t1">图 3　控制台正面布局</text>
+  <text x="40" y="70" class="t2">5 个操作件（橙色编号）+ 4 组只读仪表（灰色字母）。稳车表盘按平台的四个角排成 2 × 2，和图 2 的俯视方向一致。</text>
 
   <!-- 外壳 -->
-  <rect x="80" y="100" width="800" height="560" rx="10" fill="url(#hammer)" stroke="var(--ink)" stroke-width="2"/>
-  <rect x="300" y="112" width="360" height="30" fill="var(--alu)" stroke="#9aa0a6"/>
-  <text x="318" y="133" class="ru">ПУЛЬТ УПРАВЛЕНИЯ ПОДЪЁМОМ · ПУ-4</text>
+  <rect x="70" y="100" width="820" height="600" rx="12" fill="url(#hammer)" stroke="var(--ink)" stroke-width="2.5"/>
+  <rect x="80" y="110" width="800" height="580" rx="8" fill="none" stroke="#5a6656" stroke-width="1.5"/>
+  <rect x="280" y="116" width="400" height="30" rx="3" fill="url(#alu)" stroke="#8d9297"/>
+  <circle cx="290" cy="131" r="2.5" fill="#777"/><circle cx="670" cy="131" r="2.5" fill="#777"/>
+  <text x="480" y="136" class="ru" text-anchor="middle">ПУЛЬТ УПРАВЛЕНИЯ ПОДЪЁМОМ · ПУ-4</text>
 
-  <!-- 第一排：张力表 ×4、电流表、倾角仪 -->
-  <use href="#tg" x="170" y="215"/><use href="#tg" x="270" y="215"/><use href="#tg" x="370" y="215"/><use href="#tg" x="470" y="215"/>
-  <g stroke="var(--ink)" stroke-width="2.5">
-    <line x1="170" y1="215" x2="150" y2="196"/><line x1="270" y1="215" x2="262" y2="189"/>
-    <line x1="370" y1="215" x2="392" y2="194"/><line x1="470" y1="215" x2="497" y2="207"/>
+  <!-- 分区刻线 -->
+  <line x1="492" y1="164" x2="492" y2="494" stroke="#56614f" stroke-width="2"/>
+  <line x1="96" y1="510" x2="864" y2="510" stroke="#56614f" stroke-width="2"/>
+
+  <!-- 区 A：平台平面铭牌 + 2×2 稳车表盘 -->
+  <rect x="100" y="164" width="372" height="330" rx="6" fill="url(#alu)" stroke="#8d9297" stroke-width="1.5"/>
+  <circle cx="110" cy="174" r="2.5" fill="#777"/><circle cx="462" cy="174" r="2.5" fill="#777"/>
+  <circle cx="110" cy="484" r="2.5" fill="#777"/><circle cx="462" cy="484" r="2.5" fill="#777"/>
+  <!-- 刻出来的平台轮廓，下边中间留出护栏门 -->
+  <path d="M240,470 L130,470 L130,188 L442,188 L442,470 L332,470" fill="none" stroke="#5d6166" stroke-width="2.5"/>
+  <path d="M240,470 L240,478 M332,470 L332,478" stroke="#5d6166" stroke-width="2.5"/>
+  <path d="M276,474 l10,10 l10,-10" fill="none" stroke="#5d6166" stroke-width="2"/>
+  <text x="286" y="464" font-size="11" fill="#5d6166" text-anchor="middle">护栏门</text>
+  <rect x="266" y="190" width="40" height="18" fill="#7f8a79" stroke="#5d6166"/>
+  <text x="286" y="222" font-size="11" fill="#5d6166" text-anchor="middle">控制台</text>
+
+  <!-- 四个表盘：远左 4 / 远右 3 / 近左 1 / 近右 2 -->
+  <use href="#wg" x="200" y="262"/><use href="#wg" x="372" y="262"/>
+  <use href="#wg" x="200" y="392"/><use href="#wg" x="372" y="392"/>
+  <!-- 指针：远左在黄区（示例：正在积热），其余在白区 -->
+  <g stroke="var(--ink)" stroke-width="3" stroke-linecap="round">
+    <line x1="200" y1="262" x2="232" y2="232"/>
+    <line x1="372" y1="262" x2="356" y2="226"/>
+    <line x1="200" y1="392" x2="174" y2="364"/>
+    <line x1="372" y1="392" x2="348" y2="366"/>
   </g>
-  <g font-size="13" font-weight="bold" fill="#333"><text x="165" y="243">1</text><text x="265" y="243">2</text><text x="365" y="243">3</text><text x="465" y="243">4</text></g>
-  <text x="250" y="282" font-size="12" fill="#f2eedc">缆 张力（红区 = 接近上限）</text>
+  <g font-size="12" fill="#333" text-anchor="middle">
+    <text x="200" y="292">远左 · 4</text><text x="372" y="292">远右 · 3</text>
+    <text x="200" y="422">近左 · 1</text><text x="372" y="422">近右 · 2</text>
+  </g>
+  <!-- 热量灯 -->
+  <circle cx="250" cy="318" r="16" fill="#f2a900" opacity="0.35"/>
+  <circle cx="250" cy="318" r="10" fill="url(#hot)" stroke="var(--bakelite)" stroke-width="3"/>
+  <use href="#lampOff" x="422" y="318"/><use href="#lampOff" x="250" y="448"/><use href="#lampOff" x="422" y="448"/>
+  <text x="440" y="182" class="ru" text-anchor="end" style="fill:#5d6166">НАТЯЖЕНИЕ</text>
 
-  <circle cx="620" cy="215" r="44" fill="url(#dial)" stroke="var(--bakelite)" stroke-width="5"/>
-  <path d="M587,232 A37,37 0 1 1 653,232" stroke="#888" stroke-width="2" fill="none"/>
-  <path d="M640,186 A37,37 0 0 1 653,232" stroke="#e0a800" stroke-width="4" fill="none"/>
-  <line x1="620" y1="215" x2="603" y2="186" stroke="var(--ink)" stroke-width="2.5"/>
-  <text x="614" y="246" font-size="14" fill="#444">A</text>
-  <text x="566" y="282" font-size="12" fill="#f2eedc">电流（黄区 = 会跳闸）</text>
-
-  <circle cx="780" cy="215" r="44" fill="url(#dial)" stroke="var(--bakelite)" stroke-width="5"/>
-  <g stroke="#999" stroke-width="1"><line x1="742" y1="215" x2="818" y2="215"/><line x1="780" y1="177" x2="780" y2="253"/></g>
-  <circle cx="780" cy="215" r="15" fill="none" stroke="#5aa05a" stroke-width="2"/>
-  <circle cx="793" cy="207" r="7" fill="#9bd4ff" stroke="#3a7fb5" stroke-width="1.5"/>
-  <text x="752" y="282" font-size="12" fill="#f2eedc">倾角仪</text>
-
-  <!-- 第二排：深度计数器、指示灯、安全制动 -->
-  <rect x="120" y="320" width="270" height="84" rx="6" fill="var(--bakelite)"/>
-  <rect x="132" y="332" width="246" height="46" fill="#2b2b2b" stroke="#555"/>
+  <!-- 区 B 上：深度计数器 -->
+  <rect x="512" y="164" width="348" height="112" rx="6" fill="var(--bakelite)"/>
+  <rect x="528" y="182" width="316" height="58" fill="#262626" stroke="#555"/>
   <g fill="#f1f1f1" stroke="#999">
-    <rect x="142" y="339" width="34" height="32"/><rect x="182" y="339" width="34" height="32"/>
-    <rect x="222" y="339" width="34" height="32"/><rect x="262" y="339" width="34" height="32"/>
+    <rect x="540" y="190" width="44" height="42"/><rect x="590" y="190" width="44" height="42"/>
+    <rect x="640" y="190" width="44" height="42"/><rect x="690" y="190" width="44" height="42"/>
   </g>
-  <rect x="326" y="339" width="34" height="32" fill="#f1f1f1" stroke="var(--stop)" stroke-width="2"/>
-  <g font-size="24" font-family="monospace" font-weight="bold">
-    <text x="151" y="364" fill="#111">0</text><text x="191" y="364" fill="#111">1</text><text x="231" y="364" fill="#111">2</text><text x="271" y="364" fill="#111">7</text>
-    <text x="306" y="364" fill="#ddd">.</text><text x="335" y="364" fill="var(--stop)">5</text>
+  <rect x="786" y="190" width="44" height="42" fill="#f1f1f1" stroke="var(--stop)" stroke-width="2.5"/>
+  <g font-size="30" font-family="monospace" font-weight="bold" text-anchor="middle">
+    <text x="562" y="222" fill="#111">0</text><text x="612" y="222" fill="#111">1</text><text x="662" y="222" fill="#111">2</text><text x="712" y="222" fill="#111">7</text>
+    <text x="760" y="222" fill="#ddd">.</text><text x="808" y="222" fill="var(--stop)">5</text>
   </g>
-  <text x="206" y="396" class="ru" style="fill:#bbb">ГЛУБИНА, М</text>
-  <text x="140" y="428" font-size="12" fill="#f2eedc">深度计数器（米，红色一位 = 0.5 m）</text>
+  <text x="686" y="264" class="ru" text-anchor="middle" style="fill:#bdbdbd">ГЛУБИНА, М</text>
 
-  <circle cx="500" cy="358" r="20" fill="#2e7d32" stroke="#1b4d1f" stroke-width="4"/><circle cx="494" cy="352" r="5" fill="#8fd694"/>
-  <text x="484" y="400" font-size="12" fill="#f2eedc">电源</text>
-  <circle cx="580" cy="358" r="20" fill="#6b5300" stroke="#3d3000" stroke-width="4"/><circle cx="574" cy="352" r="5" fill="#b39a3a"/>
-  <text x="564" y="400" font-size="12" fill="#f2eedc">跳闸</text>
+  <!-- 区 B 下：电源灯 + 安全制动 -->
+  <circle cx="580" cy="388" r="26" fill="#2e7d32" stroke="#1b4d1f" stroke-width="5"/>
+  <circle cx="572" cy="380" r="7" fill="#9be0a0"/>
+  <rect x="546" y="432" width="68" height="20" rx="2" fill="url(#alu)" stroke="#8d9297"/>
+  <text x="580" y="446" font-size="11" fill="#222" text-anchor="middle" letter-spacing="1">ПИТАНИЕ</text>
 
-  <rect x="722" y="318" width="100" height="80" rx="8" fill="#e0a800" stroke="var(--ink)" stroke-width="1.5"/>
-  <circle cx="772" cy="358" r="34" fill="var(--stop)" stroke="#7d1515" stroke-width="3"/>
-  <path d="M752,346 A22,22 0 0 1 792,346" stroke="#ffd6d6" stroke-width="2" fill="none"/>
-  <path d="M792,346 l-6,-2 M792,346 l1,-6" stroke="#ffd6d6" stroke-width="2"/>
-  <rect x="750" y="404" width="44" height="18" fill="var(--alu)"/><text x="755" y="418" font-size="12" fill="#222">СТОП</text>
-  <text x="700" y="442" font-size="12" fill="#f2eedc">拍下抱闸 · 顺时针拧复位</text>
+  <rect x="680" y="306" width="164" height="164" rx="10" fill="#e0a800" stroke="var(--ink)" stroke-width="2"/>
+  <g stroke="#1d1d1d" stroke-width="6" opacity="0.85">
+    <line x1="688" y1="330" x2="704" y2="314"/><line x1="820" y1="462" x2="836" y2="446"/>
+  </g>
+  <circle cx="762" cy="384" r="52" fill="#7d1515"/>
+  <circle cx="762" cy="380" r="48" fill="var(--stop)"/>
+  <path d="M734,366 A32,32 0 0 1 790,366" stroke="#ffd6d6" stroke-width="2.5" fill="none"/>
+  <path d="M790,366 l-8,-2 M790,366 l1,-8" stroke="#ffd6d6" stroke-width="2.5"/>
+  <rect x="732" y="444" width="60" height="20" rx="2" fill="url(#alu)" stroke="#8d9297"/>
+  <text x="762" y="458" font-size="12" fill="#222" text-anchor="middle" letter-spacing="1">СТОП</text>
 
-  <!-- 第三排：电源闸刀、主令手柄、微调手轮 -->
-  <rect x="120" y="470" width="100" height="160" rx="4" fill="#2a2a2a" stroke="var(--ink)"/>
-  <rect x="138" y="606" width="64" height="12" fill="#b08d57"/>
-  <line x1="170" y1="612" x2="152" y2="492" stroke="#cfcfcf" stroke-width="9" stroke-linecap="round"/>
-  <rect x="130" y="478" width="44" height="18" rx="7" fill="var(--bakelite)" stroke="#555"/>
-  <text x="136" y="650" font-size="12" fill="#f2eedc">往上推 = 合闸</text>
+  <!-- 下排：闸刀 / 主令手柄 / 微调手轮 / 铅锤 -->
+  <!-- 闸刀 -->
+  <rect x="110" y="530" width="110" height="128" rx="4" fill="#262626" stroke="var(--ink)"/>
+  <rect x="128" y="630" width="74" height="14" fill="#b08d57" stroke="#6e5530"/>
+  <line x1="165" y1="637" x2="146" y2="548" stroke="#d2d2d2" stroke-width="10" stroke-linecap="round"/>
+  <rect x="122" y="536" width="50" height="20" rx="8" fill="var(--bakelite)" stroke="#555"/>
+  <rect x="130" y="666" width="70" height="18" rx="2" fill="url(#alu)" stroke="#8d9297"/>
+  <text x="165" y="679" font-size="10" fill="#222" text-anchor="middle" letter-spacing="1">ВКЛ</text>
 
-  <rect x="320" y="466" width="26" height="168" rx="5" fill="#2a2a2a"/>
+  <!-- 主令手柄 -->
+  <rect x="330" y="526" width="30" height="136" rx="6" fill="#262626"/>
   <g stroke="#e8e2c8" stroke-width="2">
-    <line x1="350" y1="478" x2="366" y2="478"/><line x1="350" y1="502" x2="366" y2="502"/><line x1="350" y1="526" x2="366" y2="526"/>
-    <line x1="350" y1="550" x2="374" y2="550"/>
-    <line x1="350" y1="574" x2="366" y2="574"/><line x1="350" y1="598" x2="366" y2="598"/><line x1="350" y1="622" x2="366" y2="622"/>
+    <line x1="366" y1="534" x2="380" y2="534"/><line x1="366" y1="554" x2="380" y2="554"/><line x1="366" y1="574" x2="380" y2="574"/>
+    <line x1="366" y1="594" x2="392" y2="594"/>
+    <line x1="366" y1="614" x2="380" y2="614"/><line x1="366" y1="634" x2="380" y2="634"/><line x1="366" y1="654" x2="380" y2="654"/>
   </g>
-  <g font-size="12" fill="#f2eedc"><text x="372" y="482">上 3</text><text x="372" y="506">上 2</text><text x="372" y="530">上 1</text>
-    <text x="380" y="554">0 · 抱闸</text><text x="372" y="578">下 1</text><text x="372" y="602">下 2</text><text x="372" y="626">下 3</text></g>
-  <line x1="333" y1="550" x2="333" y2="510" stroke="#bdbdbd" stroke-width="8" stroke-linecap="round"/>
-  <circle cx="333" cy="503" r="15" fill="var(--bakelite)"/><circle cx="328" cy="498" r="4.5" fill="#555"/>
-  <text x="300" y="650" font-size="12" fill="#f2eedc">有卡槽，松手不回弹</text>
+  <g font-size="12" fill="#f2eedc"><text x="386" y="538">上 3</text><text x="386" y="558">上 2</text><text x="386" y="578">上 1</text>
+    <text x="398" y="598" font-weight="bold">0 抱闸</text><text x="386" y="618">下 1</text><text x="386" y="638">下 2</text><text x="386" y="658">下 3</text></g>
+  <line x1="345" y1="594" x2="345" y2="556" stroke="#c4c4c4" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="345" cy="548" r="17" fill="var(--bakelite)"/><circle cx="339" cy="542" r="5" fill="#575757"/>
+  <rect x="310" y="666" width="70" height="18" rx="2" fill="url(#alu)" stroke="#8d9297"/>
+  <text x="345" y="679" font-size="10" fill="#222" text-anchor="middle" letter-spacing="1">ХОД</text>
 
-  <circle cx="640" cy="550" r="64" fill="none" stroke="var(--bakelite)" stroke-width="11"/>
-  <g stroke="var(--bakelite)" stroke-width="7"><line x1="640" y1="550" x2="640" y2="488"/><line x1="640" y1="550" x2="694" y2="581"/><line x1="640" y1="550" x2="586" y2="581"/></g>
-  <circle cx="640" cy="550" r="13" fill="#8e8e8e" stroke="var(--bakelite)" stroke-width="3"/>
-  <circle cx="696" cy="520" r="9" fill="var(--bakelite)"/>
-  <g stroke="#e8e2c8" stroke-width="2"><line x1="640" y1="474" x2="640" y2="466"/><line x1="676" y1="484" x2="681" y2="477"/><line x1="604" y1="484" x2="599" y2="477"/><line x1="703" y1="512" x2="711" y2="508"/><line x1="577" y1="512" x2="569" y2="508"/></g>
-  <text x="574" y="640" font-size="12" fill="#f2eedc">咔嗒一格 = 0.5 m</text>
-
-  <!-- 立柱式深度指示器（控制台右侧），限位夹在上面 -->
-  <rect x="916" y="100" width="64" height="560" rx="6" fill="url(#hammer)" stroke="var(--ink)" stroke-width="2"/>
-  <rect x="936" y="116" width="24" height="528" fill="#eae6da" stroke="#999"/>
-  <g stroke="#777" stroke-width="1">
-    <line x1="936" y1="126" x2="943" y2="126"/><line x1="936" y1="136" x2="943" y2="136"/><line x1="936" y1="146" x2="943" y2="146"/><line x1="936" y1="156" x2="943" y2="156"/>
-    <line x1="936" y1="166" x2="943" y2="166"/><line x1="936" y1="176" x2="943" y2="176"/><line x1="936" y1="186" x2="943" y2="186"/><line x1="936" y1="196" x2="943" y2="196"/>
+  <!-- 微调手轮 -->
+  <circle cx="610" cy="594" r="62" fill="none" stroke="var(--bakelite)" stroke-width="12"/>
+  <g stroke="var(--bakelite)" stroke-width="8"><line x1="610" y1="594" x2="610" y2="534"/><line x1="610" y1="594" x2="662" y2="624"/><line x1="610" y1="594" x2="558" y2="624"/></g>
+  <circle cx="610" cy="594" r="14" fill="#8e8e8e" stroke="var(--bakelite)" stroke-width="3"/>
+  <circle cx="664" cy="562" r="10" fill="var(--bakelite)"/>
+  <g stroke="#e8e2c8" stroke-width="2">
+    <line x1="610" y1="520" x2="610" y2="528"/><line x1="647" y1="530" x2="643" y2="537"/><line x1="573" y1="530" x2="577" y2="537"/>
+    <line x1="674" y1="557" x2="667" y2="561"/><line x1="546" y1="557" x2="553" y2="561"/>
   </g>
+  <rect x="575" y="666" width="70" height="18" rx="2" fill="url(#alu)" stroke="#8d9297"/>
+  <text x="610" y="679" font-size="10" fill="#222" text-anchor="middle" letter-spacing="1">ТОЧНО</text>
+
+  <!-- 铅锤（可选） -->
+  <rect x="770" y="526" width="80" height="10" fill="#4a4a4a"/>
+  <line x1="810" y1="536" x2="816" y2="628" stroke="#a7a7a7" stroke-width="2" stroke-dasharray="3 2"/>
+  <path d="M806,628 L826,628 L816,654 z" fill="#8a7a5a" stroke="var(--ink)"/>
+  <line x1="810" y1="536" x2="810" y2="650" stroke="#e8e2c8" stroke-width="1" stroke-dasharray="2 4" opacity="0.6"/>
+  <text x="810" y="679" font-size="11" fill="#f2eedc" text-anchor="middle">铅锤（可选）</text>
+
+  <!-- 立柱式深度指示器：深度 y = 130 + 2.2 × m -->
+  <rect x="916" y="100" width="70" height="600" rx="8" fill="url(#hammer)" stroke="var(--ink)" stroke-width="2.5"/>
+  <rect x="938" y="122" width="26" height="566" fill="#ebe7db" stroke="#999"/>
   <g stroke="#444" stroke-width="2">
-    <line x1="936" y1="216" x2="950" y2="216"/><line x1="936" y1="316" x2="950" y2="316"/><line x1="936" y1="416" x2="950" y2="416"/>
-    <line x1="936" y1="516" x2="950" y2="516"/><line x1="936" y1="616" x2="950" y2="616"/>
+    <line x1="938" y1="130" x2="954" y2="130"/><line x1="938" y1="240" x2="954" y2="240"/><line x1="938" y1="350" x2="954" y2="350"/>
+    <line x1="938" y1="460" x2="954" y2="460"/><line x1="938" y1="570" x2="954" y2="570"/><line x1="938" y1="680" x2="954" y2="680"/>
   </g>
-  <line x1="955" y1="116" x2="955" y2="644" stroke="#777" stroke-width="2" stroke-dasharray="2 3"/>
-  <rect x="930" y="116" width="36" height="8" fill="var(--bakelite)"/><rect x="930" y="636" width="36" height="8" fill="var(--bakelite)"/>
-  <path d="M924,363 L972,363 L972,379 L924,379 z" fill="#d7b24a" stroke="var(--ink)"/>
-  <rect x="926" y="452" width="44" height="14" fill="var(--stop)" stroke="#7d1515"/>
-  <rect x="966" y="448" width="18" height="22" rx="3" fill="var(--bakelite)"/>
-  <g font-size="11" fill="#333"><text x="988" y="220">50</text><text x="988" y="320">100</text><text x="988" y="420">150</text><text x="988" y="520">200</text><text x="988" y="620">250</text></g>
+  <g stroke="#888" stroke-width="1">
+    <line x1="938" y1="185" x2="947" y2="185"/><line x1="938" y1="295" x2="947" y2="295"/><line x1="938" y1="405" x2="947" y2="405"/>
+    <line x1="938" y1="515" x2="947" y2="515"/><line x1="938" y1="625" x2="947" y2="625"/>
+  </g>
+  <line x1="959" y1="122" x2="959" y2="688" stroke="#777" stroke-width="2" stroke-dasharray="2 3"/>
+  <rect x="930" y="114" width="42" height="9" fill="var(--bakelite)"/><rect x="930" y="687" width="42" height="9" fill="var(--bakelite)"/>
+  <!-- 上行夹（蓝，12 m）与下行夹（红，170 m） -->
+  <rect x="928" y="150" width="46" height="12" fill="#3f6fb5" stroke="#1f3f6f"/><rect x="972" y="146" width="16" height="20" rx="3" fill="var(--bakelite)"/>
+  <rect x="928" y="498" width="46" height="12" fill="var(--stop)" stroke="#7d1515"/><rect x="972" y="494" width="16" height="20" rx="3" fill="var(--bakelite)"/>
+  <!-- 提前 10 m 敲铃 -->
+  <path d="M978,178 l9,-6 l0,12 z" fill="#3f6fb5"/><path d="M978,482 l9,-6 l0,12 z" fill="var(--stop)"/>
+  <!-- 指针 127.5 m -->
+  <path d="M926,402 L976,402 L976,418 L926,418 z" fill="#d7b24a" stroke="var(--ink)"/>
+  <g font-size="11" fill="#333"><text x="996" y="134">0</text><text x="996" y="244">50</text><text x="996" y="354">100</text>
+    <text x="996" y="464">150</text><text x="996" y="574">200</text><text x="996" y="684">250 m</text></g>
+  <text x="1028" y="160" font-size="12" fill="#3f6fb5">上行夹</text>
+  <text x="1028" y="414" font-size="12" fill="#8a6d1c">指针</text>
+  <text x="1028" y="508" font-size="12" fill="var(--stop)">下行夹</text>
+  <text x="1028" y="183" font-size="11" fill="#666">◂ 铃</text>
+  <text x="1028" y="487" font-size="11" fill="#666">◂ 铃</text>
 
-  <!-- 编号 -->
+  <!-- 编号：操作件 -->
   <g font-size="15" font-weight="bold" fill="#fff" text-anchor="middle">
-    <use href="#num" x="108" y="490"/><text x="108" y="495">1</text>
-    <use href="#num" x="300" y="486"/><text x="300" y="491">2</text>
-    <use href="#num" x="1010" y="459"/><text x="1010" y="464">3</text>
-    <use href="#num" x="560" y="486"/><text x="560" y="491">4</text>
-    <use href="#num" x="840" y="330"/><text x="840" y="335">5</text>
+    <use href="#num" x="104" y="530"/><text x="104" y="535">1</text>
+    <use href="#num" x="304" y="530"/><text x="304" y="535">2</text>
+    <use href="#num" x="1046" y="530"/><text x="1046" y="535">3</text>
+    <use href="#num" x="540" y="530"/><text x="540" y="535">4</text>
+    <use href="#num" x="850" y="314"/><text x="850" y="319">5</text>
   </g>
+  <!-- 字母：仪表 -->
   <g font-size="13" font-weight="bold" fill="#333" text-anchor="middle">
-    <use href="#ins" x="112" y="178"/><text x="112" y="183">A</text>
-    <use href="#ins" x="570" y="166"/><text x="570" y="171">B</text>
-    <use href="#ins" x="732" y="166"/><text x="732" y="171">C</text>
-    <use href="#ins" x="108" y="324"/><text x="108" y="329">D</text>
-    <use href="#ins" x="472" y="324"/><text x="472" y="329">E</text>
-    <use href="#ins" x="1010" y="104"/><text x="1010" y="109">F</text>
+    <use href="#ins" x="100" y="164"/><text x="100" y="169">A</text>
+    <use href="#ins" x="512" y="164"/><text x="512" y="169">B</text>
+    <use href="#ins" x="546" y="356"/><text x="546" y="361">C</text>
+    <use href="#ins" x="951" y="100"/><text x="951" y="105">D</text>
   </g>
-  <text x="996" y="376" font-size="12" fill="#333">← 指针</text>
-  <text x="996" y="440" font-size="12" fill="var(--stop)">限位夹</text>
 
-  <!-- 说明 -->
-  <g transform="translate(80,700)">
-    <text x="0" y="0" class="lbb">5 个操作件</text>
-    <text x="0" y="26" class="lbs">① 电源闸刀：开工往上推合闸，收工拉下。结局 B 最后拉下的总电闸，用的是同一个手势</text>
-    <text x="0" y="48" class="lbs">② 主令手柄：上 3 挡、下 3 挡，有卡槽，松手停在原挡位，玩家可以走开去挪货；回到 0 挡自动抱闸</text>
-    <text x="0" y="70" class="lbs">③ 限位夹：在立柱上滑到目标深度（卡位精确到 0.5 m），指针碰到就自动断电停车；满载、高挡位时会冲过一两格</text>
-    <text x="0" y="92" class="lbs">④ 微调手轮：咔嗒一格 = 0.5 m，用来对准位置，也用来补偿装重货以后的下沉</text>
-    <text x="0" y="114" class="lbs">⑤ 安全制动 STOP：拍下立刻抱闸，冲击很猛，货物可能滑动；顺时针拧一下复位，跳闸后也用它复位</text>
+  <!-- 说明：两栏 -->
+  <g transform="translate(70,744)">
+    <text x="0" y="0" class="lbb">操作件</text>
+    <text x="0" y="26" class="lbs">① 电源闸刀：往上推合闸，收工拉下</text>
+    <text x="0" y="48" class="lbs">② 主令手柄：上下各 3 挡，有卡槽，松手不回弹；0 挡自动抱闸</text>
+    <text x="0" y="70" class="lbs">③ 限位夹：蓝色管上行，红色管下行，碰到就断电停车</text>
+    <text x="0" y="92" class="lbs">④ 微调手轮：咔嗒一格 = 0.5 m，对准位置、补偿下沉</text>
+    <text x="0" y="114" class="lbs">⑤ 安全制动：拍下急停，冲击很猛；顺时针拧复位、跳闸复位</text>
+  </g>
+  <g transform="translate(560,744)">
+    <text x="0" y="0" class="lbb">仪表（只读）</text>
+    <text x="0" y="26" class="lbs">A 稳车表盘 2 × 2：每个角一台稳车，白 / 黄 / 红三段</text>
+    <text x="0" y="48" class="lbs">　 下面的热量灯：黄区开始变亮，快跳闸时闪，跳闸后常亮</text>
+    <text x="0" y="70" class="lbs">　 （图中示例：远左角正在积热）</text>
+    <text x="0" y="92" class="lbs">B 机械深度计数器（参考 УГН-1），红色一位 = 0.5 m</text>
+    <text x="0" y="114" class="lbs">C 电源灯　D 立柱深度指示器：铃在限位夹前 10 m 敲响</text>
+  </g>
 
-    <text x="0" y="150" class="lbb">仪表（只读）</text>
-    <text x="0" y="176" class="lbs">A 张力表 1–4（编号对应平台四角）　B 电流表：电流 ≈ 载重，进黄区再开高挡就会跳闸　C 倾角仪：气泡偏离中心 = 平台在斜</text>
-    <text x="0" y="198" class="lbs">D 机械深度计数器（参考 УГН-1）　E 电源灯、跳闸灯　F 立柱深度指示器：黄色指针跟着平台走，限位夹装在它上面</text>
-
-    <text x="0" y="234" class="lbb">一次流程</text>
-    <text x="0" y="260" class="lb">合闸 → 滑限位夹 → 推手柄选挡 → 自动停 → 手轮对准 → 装卸货 → 手轮补偿下沉</text>
+  <!-- 一次流程 -->
+  <g transform="translate(70,900)" font-size="15">
+    <g fill="var(--ink)">
+      <rect x="0" y="0" width="54" height="34" rx="4"/><rect x="90" y="0" width="84" height="34" rx="4"/>
+      <rect x="210" y="0" width="99" height="34" rx="4"/><rect x="345" y="0" width="69" height="34" rx="4"/>
+      <rect x="450" y="0" width="84" height="34" rx="4"/><rect x="570" y="0" width="69" height="34" rx="4"/>
+      <rect x="675" y="0" width="114" height="34" rx="4"/>
+    </g>
+    <g text-anchor="middle" style="fill:#f4f1ea">
+      <text style="fill:#f4f1ea" x="27" y="23">合闸</text><text style="fill:#f4f1ea" x="132" y="23">滑限位夹</text><text style="fill:#f4f1ea" x="259.5" y="23">推手柄选挡</text>
+      <text style="fill:#f4f1ea" x="379.5" y="23">自动停</text><text style="fill:#f4f1ea" x="492" y="23">手轮对准</text><text style="fill:#f4f1ea" x="604.5" y="23">装卸货</text><text style="fill:#f4f1ea" x="732" y="23">手轮补偿下沉</text>
+    </g>
+    <g stroke="#e07b1a" stroke-width="3" fill="none">
+      <path d="M60,17 H84 M78,11 l6,6 l-6,6"/><path d="M180,17 H204 M198,11 l6,6 l-6,6"/><path d="M315,17 H339 M333,11 l6,6 l-6,6"/>
+      <path d="M420,17 H444 M438,11 l6,6 l-6,6"/><path d="M540,17 H564 M558,11 l6,6 l-6,6"/><path d="M645,17 H669 M663,11 l6,6 l-6,6"/>
+    </g>
+    <text x="0" y="-14" class="lbb">一次流程</text>
   </g>
 </svg>
 </div>
