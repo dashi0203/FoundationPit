@@ -28,6 +28,16 @@ namespace FoundationPit.Game
         readonly Dictionary<string, Vector3> pivot = new Dictionary<string, Vector3>(); // 静止姿势，根节点坐标
         readonly Dictionary<string, Quaternion> restRel = new Dictionary<string, Quaternion>(); // 静止姿势的旋转，相对身体根节点
         public bool Valid { get; private set; }
+        Renderer[] torsoRenderers;
+        bool torsoShown = true;
+
+        /// <summary>控制台特写时只画手臂：上身前倾以后躯干正好在镜头下面，会看到脖子的切口。</summary>
+        public void ShowTorso(bool show)
+        {
+            if (!Valid || show == torsoShown) return;
+            torsoShown = show;
+            foreach (var r in torsoRenderers) r.enabled = show;
+        }
         float phase;
         Vector3 lastPos;
         float walkAmount;
@@ -39,6 +49,8 @@ namespace FoundationPit.Game
             public bool HasLeft, HasRight;
             public Vector3 Left, Right;
             public float Weight; // 0 = 自然垂下，1 = 完全到目标
+            public bool HasPalm;              // 指定手心朝向（世界方向）；不指定 = 手心朝大腿
+            public Vector3 PalmLeft, PalmRight;
         }
 
         public FirstPersonBody(Transform parent)
@@ -69,6 +81,7 @@ namespace FoundationPit.Game
             }
             foreach (var r in parts["Head"].GetComponentsInChildren<Renderer>(true)) r.enabled = false;
             foreach (var c in Root.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
+            torsoRenderers = parts["Torso"].GetComponents<Renderer>();
             Valid = true;
         }
 
@@ -77,7 +90,7 @@ namespace FoundationPit.Game
         float RestLen(string from, string to) => Vector3.Distance(pivot[to], pivot[from]);
 
         /// <summary>每帧：跟着玩家走，摆腿，手臂 IK。</summary>
-        public void Update(float dt, PlayerRig player, float backOffset, float crouch, HandTargets hands)
+        public void Update(float dt, PlayerRig player, float backOffset, float crouch, float lean, HandTargets hands)
         {
             if (!Valid) return;
             var fwd = player.Facing;
@@ -99,7 +112,8 @@ namespace FoundationPit.Game
             float kneeR = Mathf.Max(0f, Mathf.Sin(phase + 0.9f)) * 40f * walkAmount;
             float squat = crouch * 75f;
             // 绕身体的左右轴（根节点 X）转：负 = 往前抬
-            parts["Torso"].rotation = rot * restRel["Torso"];
+            // 上身前倾（操作控制台时），腿不跟着倾
+            parts["Torso"].rotation = rot * Quaternion.Euler(lean, 0f, 0f) * restRel["Torso"];
             Leg("L", -swing - squat, kneeL + squat * 1.5f, -squat * 0.5f);
             Leg("R", swing - squat, kneeR + squat * 1.5f, -squat * 0.5f);
 
@@ -117,7 +131,10 @@ namespace FoundationPit.Game
                 if (!handInit) handPos[s] = target;
                 handPos[s] = Vector3.Lerp(handPos[s], target, 1f - Mathf.Exp(-dt * (has ? 16f : 9f)));
                 var pole = rot * new Vector3(sign * 0.5f, -0.6f, -0.6f);
-                SolveArm(side, handPos[s], pole);
+                // 手心：操作 / 搬东西时按指定的方向，否则朝着大腿（身体中线）
+                var inward = rot * new Vector3(-sign, 0f, 0f);
+                var palm = has && hands.HasPalm ? Vector3.Slerp(inward, s == 0 ? hands.PalmLeft : hands.PalmRight, hands.Weight) : inward;
+                SolveArm(side, handPos[s], pole, palm);
             }
             handInit = true;
         }
@@ -134,7 +151,10 @@ namespace FoundationPit.Game
         }
 
         /// <summary>两段式 IK：肩固定，肘在"肩 → 目标"连线外、朝 pole 方向弯。</summary>
-        void SolveArm(string side, Vector3 target, Vector3 pole)
+        /// <summary>静止姿势（A 字）时手心朝前（身体的 +Z）。</summary>
+        static readonly Vector3 RestPalm = Vector3.forward;
+
+        void SolveArm(string side, Vector3 target, Vector3 pole, Vector3 palm)
         {
             var upper = parts["UpperArm." + side];
             var fore = parts["ForeArm." + side];
@@ -158,7 +178,14 @@ namespace FoundationPit.Game
             upper.rotation = Quaternion.FromToRotation(restUpper, elbow - s) * rot * restRel["UpperArm." + side];
             // 前臂：静止时"肘 → 腕"转到"新肘 → 腕"（父节点已经转过，这里直接设世界旋转）
             var restFore = rot * RestDir("ForeArm." + side, "Hand." + side);
-            fore.rotation = Quaternion.FromToRotation(restFore, wrist - fore.position) * rot * restRel["ForeArm." + side];
+            var q = Quaternion.FromToRotation(restFore, wrist - fore.position);
+            // 前臂绕自己的轴线转（旋前 / 旋后），让手心转到想要的方向；整段前臂一起转（刚性分段，没有单独的腕骨）
+            var axis = (wrist - fore.position).normalized;
+            var n = Vector3.ProjectOnPlane(q * (rot * RestPalm), axis);
+            var want = Vector3.ProjectOnPlane(palm, axis);
+            if (n.sqrMagnitude > 1e-6f && want.sqrMagnitude > 1e-6f)
+                q = Quaternion.AngleAxis(Vector3.SignedAngle(n, want, axis), axis) * q;
+            fore.rotation = q * rot * restRel["ForeArm." + side];
             // 手：顺着前臂
             hand.rotation = fore.rotation * Quaternion.Inverse(restRel["ForeArm." + side]) * restRel["Hand." + side];
         }

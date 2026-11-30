@@ -195,6 +195,9 @@ namespace FoundationPit.Game
                 hands.Weight = 1f;
                 hands.Left = con.RestHand(true);
                 hands.Right = con.RestHand(false);
+                // 操作控制台：手背朝上（手心朝下、略朝前）
+                hands.HasPalm = true;
+                hands.PalmLeft = hands.PalmRight = (Vector3.down * 0.9f + hoistView.Platform.TransformDirection(Vector3.back) * 0.1f).normalized;
                 var c = con.Active != ConsoleView.Control.None ? con.Active : con.Hover;
                 if (c != ConsoleView.Control.None && con.Grip(c, out var grip, out bool left))
                 {
@@ -212,12 +215,15 @@ namespace FoundationPit.Game
                 right.Normalize();
                 hands.HasLeft = hands.HasRight = true;
                 hands.Weight = 1f;
+                hands.HasPalm = true;
                 if (v.Def.Carryable)
                 {
                     float half = Mathf.Max(v.Def.SizeX, v.Def.SizeZ) * Sim.WorldLayout.Cell * 0.5f;
                     var c = t.position + Vector3.up * v.Def.Height * 0.45f;
                     hands.Left = c - right * (half * 0.9f);
                     hands.Right = c + right * (half * 0.9f);
+                    hands.PalmLeft = right;   // 手心朝货物
+                    hands.PalmRight = -right;
                 }
                 else
                 {
@@ -225,9 +231,12 @@ namespace FoundationPit.Game
                     var near = t.position + Vector3.up * v.Def.Height - player.Facing * (v.Def.SizeZ * Sim.WorldLayout.Cell * 0.4f);
                     hands.Left = near - right * 0.22f;
                     hands.Right = near + right * 0.22f;
+                    hands.PalmLeft = hands.PalmRight = Vector3.down; // 抓住上沿
                 }
             }
-            body.Update(dt, player, player.Focusing ? 0.24f : 0.15f, player.CrouchAmount, hands);
+            // 控制台前：身体往后 0.22 m、上身前倾 20°（闸刀、手柄、STOP 都够得到），只画手臂。数值在 Blender 里用同样的 IK 模拟过
+            body.ShowTorso(!player.Focusing);
+            body.Update(dt, player, player.Focusing ? 0.22f : 0.2f, player.CrouchAmount, player.Focusing ? 20f : 0f, hands);
         }
 
         void HandleHoistEvents()

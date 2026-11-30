@@ -67,8 +67,10 @@ namespace FoundationPit.Game
         static readonly Quaternion AxisZ = Quaternion.Euler(90f, 0f, 0f);         // 把圆柱 / 圆环的 Y 轴转到 Z
 
         /// <summary>特写时相机的位置和看的点（平台局部坐标）。</summary>
-        public static readonly Vector3 FocusCam = new Vector3(-0.1f, 1.18f, -0.42f);
-        public static readonly Vector3 FocusLook = new Vector3(-0.14f, 1.1f, PanelZ);
+        // 镜头在操作位置的眼睛高度（身体往后放 0.3 m、上身前倾，肩膀落在镜头后面，画面里只有前臂和手）
+        public static readonly Vector3 OperatorSpot = new Vector3(-0.1f, 0.05f, -0.83f);
+        public static readonly Vector3 FocusCam = new Vector3(-0.1f, 1.65f, -0.83f);
+        public static readonly Vector3 FocusLook = new Vector3(-0.12f, 1.08f, PanelZ);
 
         Material Paint => Mats.Textured("tex_console_paint", new Color(0.42f, 0.48f, 0.4f));
         static Material Bakelite => Mats.Solid(new Color(0.08f, 0.08f, 0.08f));

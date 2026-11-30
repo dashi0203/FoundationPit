@@ -266,6 +266,9 @@ static class Program
             Check(tris < 900000, "三角面数在可接受范围内");
         }
 
+        Console.WriteLine("== 背包和翻译表");
+        InventoryTests.Run((ok, name, detail) => Check(ok, name, detail));
+
         Console.WriteLine($"\n{passed} passed, {failed} failed");
         return failed == 0 ? 0 : 1;
     }
