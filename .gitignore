@@ -1,1 +1,20 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+*.csproj.user
+.vs/
+.idea/
 *.blend1
+# 云端工具
+Tools/**/bin/
+Tools/**/obj/
+Tools/UnityCompileCheck/.cache/
+# 根目录的 Unity 生成的工程文件
+/*.csproj
+/*.sln

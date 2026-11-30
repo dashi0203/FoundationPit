@@ -1,0 +1,292 @@
+using System;
+using System.Collections.Generic;
+using FoundationPit.Sim;
+using FoundationPit.Sim.Voxel;
+
+// 规则层测试：dotnet run --project Tools/SimTests
+static class Program
+{
+    static int failed, passed;
+
+    static void Check(bool ok, string name, string detail = "")
+    {
+        if (ok) passed++;
+        else failed++;
+        Console.WriteLine((ok ? "  ok   " : "  FAIL ") + name + (detail.Length > 0 ? "  — " + detail : ""));
+    }
+
+    const float Dt = 1f / 60f;
+
+    /// <summary>平台停在 depth，放一台车床到指定格子，返回货物和提升机。</summary>
+    static (Hoist, PlatformCargo) Setup(float depth, int latheI, int latheJ)
+    {
+        var h = new Hoist(depth) { Power = true, UpClipDepth = 0f, DownClipDepth = 149f };
+        var cargo = new PlatformCargo();
+        if (latheI >= 0) cargo.Place(ItemCatalog.Get("lathe"), latheI, latheJ, 0);
+        Settle(h, cargo, 3f);
+        return (h, cargo);
+    }
+
+    static void Settle(Hoist h, PlatformCargo cargo, float seconds, int gear = 0, float draft = 0f)
+    {
+        h.SetGear(gear);
+        for (float t = 0; t < seconds; t += Dt)
+        {
+            cargo.MassAndCenter(false, 0, 0, out float m, out float cx, out float cz);
+            h.Step(Dt, m, cx, cz, draft, t);
+        }
+    }
+
+    /// <summary>开着某一挡一直跑，直到跳闸 / 停下 / 超时。返回经过的事件。</summary>
+    static List<HoistEvent> Run(Hoist h, PlatformCargo cargo, int gear, float maxSeconds, Func<Hoist, bool> stopWhen = null)
+    {
+        var all = new List<HoistEvent>();
+        h.SetGear(gear);
+        float t = 0;
+        for (; t < maxSeconds; t += Dt)
+        {
+            cargo.MassAndCenter(false, 0, 0, out float m, out float cx, out float cz);
+            h.Step(Dt, m, cx, cz, 0f, t);
+            all.AddRange(h.Events);
+            if (stopWhen != null && stopWhen(h)) break;
+        }
+        return all;
+    }
+
+    static bool Has(List<HoistEvent> ev, HoistEventKind k) => ev.Exists(e => e.Kind == k);
+
+    static int Main()
+    {
+        Console.WriteLine("== 平台倾斜和下沉");
+        {
+            var (deep, _) = Setup(140f, 4, 2);   // 车床放在 +x 一侧
+            var (shallow, _) = Setup(5f, 4, 2);
+            Check(deep.TargetTiltX > 0.08f, "深处偏心：往重的一侧（+x）明显倾斜", $"tilt {deep.TargetTiltX:F3}");
+            Check(shallow.TargetTiltX > 0f && shallow.TargetTiltX < 0.045f, "浅处同样的偏心：几乎不歪", $"tilt {shallow.TargetTiltX:F3}");
+
+            var (empty, cargo) = Setup(140f, -1, 0);
+            float before = empty.Depth;
+            cargo.Place(ItemCatalog.Get("lathe"), 2, 2, 0);
+            Settle(empty, cargo, 6f);
+            Check(empty.Depth - before > 0.3f, "深处装上车床，平台往下沉", $"{empty.Depth - before:F2} m");
+            var (e2, c2) = Setup(5f, -1, 0);
+            float b2 = e2.Depth;
+            c2.Place(ItemCatalog.Get("lathe"), 2, 2, 0);
+            Settle(e2, c2, 6f);
+            Check(e2.Depth - b2 < 0.1f, "浅处装上车床，几乎不沉", $"{e2.Depth - b2:F2} m");
+        }
+
+        Console.WriteLine("== 稳车负荷：越往上越轻，偏心的平台跑不快");
+        {
+            var (h, cargo) = Setup(140f, 2, 2); // 车床在中间：配重好
+            float deepLoad = h.MaxLoad;
+            var ev = Run(h, cargo, 3, 120f, x => x.Depth < 1f || x.Tripped);
+            Check(!h.Tripped, "车床放在中间：3 挡从 140 m 一路开到顶，不跳闸", $"深处负荷 {deepLoad:F2}，到 {h.Depth:F1} m");
+            Check(h.MaxLoad < deepLoad - 0.2f, "到了上面负荷明显变小", $"{h.MaxLoad:F2}");
+
+            var (h2, c2) = Setup(140f, 4, 4); // 车床在左前角（+x、+z）
+            var ev2 = Run(h2, c2, 3, 120f, x => x.Depth < 1f || x.Tripped);
+            Check(h2.Tripped, "车床偏在一角：3 挡开不上去，中途跳闸", $"在 {h2.Depth:F1} m 跳闸");
+            Check(h2.TripCorner == 0, "跳闸的是重的那一角（1 号缆，左前）", $"corner {h2.TripCorner}");
+
+            var (h3, c3) = Setup(140f, 4, 4);
+            var ev3 = Run(h3, c3, 1, 600f, x => x.Depth < 1f || x.Tripped);
+            Check(h3.Depth < 100f, "同样偏心，1 挡能多走很远", $"到 {h3.Depth:F1} m，{(h3.Tripped ? "跳闸" : "没跳闸")}");
+
+            Check(!h2.TwistStop() || AllCool(h2), "跳闸后热量没降下来不能复位");
+            Settle(h2, c2, 40f);
+            Check(h2.TwistStop() && !h2.Tripped, "冷却以后拧 STOP 复位");
+        }
+
+        Console.WriteLine("== 限位夹、铃、零位保护");
+        {
+            var (h, cargo) = Setup(40f, -1, 0);
+            h.SetDownClip(75f);
+            var ev = Run(h, cargo, -3, 120f, x => x.ClipCut && Math.Abs(x.WinchSpeed) < 0.001f);
+            Check(Has(ev, HoistEventKind.Bell), "到下行夹前 10 m 敲铃");
+            Check(Has(ev, HoistEventKind.ClipStop), "碰到下行夹断电停车");
+            float overDown = h.Depth - 75f;
+            Check(overDown > 0.5f, "3 挡碰夹子会冲过去", $"冲过 {overDown:F2} m");
+            var stay = h.Depth;
+            Run(h, cargo, -3, 5f);
+            Check(Math.Abs(h.Depth - stay) < 0.6f, "手柄没回 0 挡，再推也不走（零位保护）", $"{h.Depth - stay:F2} m");
+            Run(h, cargo, 0, 0.1f);
+            Run(h, cargo, -1, 3f);
+            Check(Math.Abs(h.Depth - stay) < 0.6f, "回 0 以后，继续往下仍被下行夹挡住");
+            Run(h, cargo, 0, 0.1f);
+            Run(h, cargo, 1, 4f);
+            Check(h.Depth < stay - 0.5f, "往上（离开夹子）可以走", $"{h.Depth:F2}");
+
+            // 上行 vs 下行的刹车距离（满载）
+            var (hu, cu) = Setup(100f, -1, 0);
+            cu.Place(ItemCatalog.Get("lathe"), 2, 2, 0);
+            cu.Place(ItemCatalog.Get("radiator"), 0, 4, 0);
+            Settle(hu, cu, 3f);
+            hu.SetUpClip(60f);
+            Run(hu, cu, 3, 120f, x => x.ClipCut && Math.Abs(x.WinchSpeed) < 0.001f);
+            float overUp = 60f - hu.Payout;
+            var (hd, cd) = Setup(20f, -1, 0);
+            cd.Place(ItemCatalog.Get("lathe"), 2, 2, 0);
+            cd.Place(ItemCatalog.Get("radiator"), 0, 4, 0);
+            Settle(hd, cd, 3f);
+            hd.SetDownClip(60f);
+            float payoutAtClip = 0f;
+            Run(hd, cd, -3, 120f, x => { if (x.ClipCut && payoutAtClip == 0f) payoutAtClip = x.Payout; return x.ClipCut && Math.Abs(x.WinchSpeed) < 0.001f; });
+            float overDown2 = hd.Payout - payoutAtClip;
+            float overUp2 = overUp;
+            Check(overDown2 > overUp2 + 0.5f, "满载：下行冲得比上行远", $"上行 {overUp2:F2} m，下行 {overDown2:F2} m");
+        }
+
+        Console.WriteLine("== 终端限位、安全制动、手轮");
+        {
+            var (h, cargo) = Setup(30f, -1, 0);
+            h.SetUpClip(0f);
+            var ev = Run(h, cargo, 3, 60f, x => Math.Abs(x.WinchSpeed) < 0.001f && x.ClipCut);
+            Check(Has(ev, HoistEventKind.EndStop), "3 挡冲到顶、上行夹设在 0 m：冲过头撞上终端限位，急停");
+            var (h1, c1) = Setup(30f, -1, 0);
+            h1.SetUpClip(0f);
+            var ev1 = Run(h1, c1, 1, 200f, x => Math.Abs(x.WinchSpeed) < 0.001f && x.ClipCut);
+            Check(!Has(ev1, HoistEventKind.EndStop), "1 挡到顶：工作制动平稳停下，不撞终端限位");
+
+            var (hs, cs) = Setup(60f, -1, 0);
+            Run(hs, cs, -3, 5f);
+            float v = Math.Abs(hs.WinchSpeed);
+            hs.PressStop();
+            float t0 = 0;
+            Run(hs, cs, -3, 3f, x => { t0 += Dt; return Math.Abs(x.WinchSpeed) < 0.001f; });
+            Check(v > 2f && t0 < 1f, "拍 STOP：一秒内停住", $"{t0:F2} s");
+            Run(hs, cs, -3, 2f);
+            Check(Math.Abs(hs.WinchSpeed) < 0.001f, "STOP 拍下以后推手柄也不走");
+            hs.TwistStop();
+            Run(hs, cs, 0, 0.1f);
+            Run(hs, cs, -1, 2f);
+            Check(Math.Abs(hs.WinchSpeed) > 0.1f, "拧 STOP 复位、手柄回 0 以后能走");
+
+            var (hj, cj) = Setup(50f, -1, 0);
+            float d0 = hj.Depth;
+            hj.Jog(+1); hj.Jog(+1);
+            Settle(hj, cj, 6f);
+            Check(Math.Abs((d0 - hj.Depth) - 1f) < 0.1f, "手轮往上两格 = 上升 1 m", $"{d0 - hj.Depth:F2} m");
+        }
+
+        Console.WriteLine("== 冲击和钢缆");
+        {
+            var (h, cargo) = Setup(140f, 4, 4);
+            cargo.Place(ItemCatalog.Get("lathe"), 4, 2, 0);
+            Settle(h, cargo, 3f);
+            Run(h, cargo, -3, 4f);
+            h.PressStop();
+            var ev = Run(h, cargo, 0, 3f);
+            Check(Has(ev, HoistEventKind.Jolt), "高速急停：平台猛地一顿（冲击事件）");
+        }
+
+        Console.WriteLine("== 货物：滑、挡、绑、掉、倒");
+        {
+            var c = new PlatformCargo();
+            var spool = c.Place(ItemCatalog.Get("cable_spool"), 1, 2, 0);
+            var crate = c.Place(ItemCatalog.Get("crate"), 1, 3, 0);
+            c.ToggleStrap(crate.Uid);
+            for (int i = 0; i < 240; i++) c.Step(Dt, 0.36f, 0f, 1f);
+            Check(spool.I == 5, "铜缆盘（μ 0.3）在 0.36 的坡上一路滑到护栏", $"I = {spool.I}");
+            Check(crate.I == 1, "绑了带子的箱子不动", $"I = {crate.I}");
+
+            var c2 = new PlatformCargo { GateOpen = true };
+            var box = c2.Place(ItemCatalog.Get("med_box"), 2, 3, 0);
+            bool fell = false;
+            for (int i = 0; i < 240 && !fell; i++)
+            {
+                c2.Step(Dt, 0f, 0.4f, 1f);
+                foreach (var e in c2.Events) if (e.Kind == CargoEventKind.FellOff) fell = true;
+            }
+            Check(fell, "护栏门开着，往前滑的药箱从门洞掉下去");
+            var c3 = new PlatformCargo();
+            var box3 = c3.Place(ItemCatalog.Get("med_box"), 2, 3, 0);
+            for (int i = 0; i < 240; i++) c3.Step(Dt, 0f, 0.4f, 1f);
+            Check(c3.Items.Count == 1 && box3.J == 5, "护栏门关着，停在门边");
+
+            var c4 = new PlatformCargo();
+            var bed = c4.Place(ItemCatalog.Get("child_bed"), 2, 2, 0); // 2 × 1 格，高 0.8：沿 z 底边只有 0.5 m
+            for (int i = 0; i < 30; i++) c4.Step(Dt, 0f, 0.7f, 1f);
+            Check(bed.Toppled, "儿童床（底 0.5、高 0.8）在 0.7 的陡坡上倒下", $"toppled {bed.Toppled}, J {bed.J}, D {bed.D}");
+
+            var c5 = new PlatformCargo();
+            var inst = c5.Place(ItemCatalog.Get("instrument"), 1, 1, 0);
+            c5.Jolt(1.4f);
+            Check(inst.Damage > 0.2f, "易碎仪器经不起 1.4 g 的冲击", $"damage {inst.Damage:F2}");
+
+            var c6 = new PlatformCargo();
+            Check(!c6.CanPlace(ItemCatalog.Get("crate"), 2, 0, 0), "控制台占的格子放不了东西");
+            Check(c6.CanPlace(ItemCatalog.Get("lathe"), 0, 0, 0) && !c6.CanPlace(ItemCatalog.Get("lathe"), 5, 0, 0), "车床（2 × 1）不能伸出平台");
+            Check(c6.CanPlace(ItemCatalog.Get("lathe"), 5, 0, 1), "转 90° 以后（1 × 2）可以放在边上");
+        }
+
+        Console.WriteLine("== 环境");
+        {
+            Check(Math.Abs(PitEnvironment.GasDepthAt(2f) - 140f) < 0.01f && Math.Abs(PitEnvironment.GasDepthAt(14f) - 70f) < 0.01f, "毒气：凌晨 2 点退到 140 m，下午 2 点涨到 70 m");
+            Check(PitEnvironment.IceFallAt(12f) == 0f && PitEnvironment.IceFallAt(8f) > 0.8f, "落冰只在早上回暖时");
+            var env = new PitEnvironment { Hour = 3f };
+            float night = env.DraftAt(93f);
+            env.Hour = 15f;
+            Check(env.DraftAt(93f) > night + 0.5f && env.DraftAt(60f) == 0f, "风层：下午比凌晨强，层外没有");
+            var eco = new Economy();
+            Check(eco.Deliver(ItemCatalog.Get("instrument"), 0.5f, true) == 20, "损坏一半的仪器卖一半价");
+        }
+
+        Console.WriteLine("== 体素");
+        {
+            var g = new byte[18 * 18 * 18];
+            int P = 18;
+            g[5 + P * (5 + P * 5)] = 1;
+            var m = GreedyMesher.Mesh(g, 16, new V3(0, 0, 0), 0.5f);
+            Check(m.TriangleCount == 12, "单个体素 = 6 个面 12 个三角", $"{m.TriangleCount}");
+            Check(NormalsMatch(m), "三角形绕向和法线一致（Unity 的正面）");
+            g[6 + P * (5 + P * 5)] = 1;
+            g[7 + P * (5 + P * 5)] = 1;
+            var m2 = GreedyMesher.Mesh(g, 16, new V3(0, 0, 0), 0.5f);
+            Check(m2.TriangleCount == 12, "一排 3 个体素：相邻面合并，仍然是 6 个面", $"{m2.TriangleCount}");
+
+            var pit = new PitVoxels();
+            Check(pit.MaterialAt(0f, -38.5f, 33f) == VoxelMat.Air, "B1 的隧道挖开了");
+            Check(pit.MaterialAt(0f, -38.5f, 26f) == VoxelMat.Air, "提升线上是空的");
+            Check(pit.MaterialAt(0f, -50f, 30.5f) == VoxelMat.Concrete, "北壁平整段是混凝土衬砌");
+            Check(pit.MaterialAt(0f, -40.25f, 33f) == VoxelMat.Concrete, "隧道地面是混凝土，高度正好在 B1（40 m）");
+            Check(pit.MaterialAt(-31.5f, -60f, 0f) != VoxelMat.Air && pit.MaterialAt(-25f, -60f, 0f) == VoxelMat.Air, "西边坑壁在半径 30 m 左右");
+            int need = 0, tris = 0;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            for (int cx = 0; cx < PitVoxels.ChunkCountX; cx++)
+                for (int cy = 0; cy < PitVoxels.ChunkCountY; cy++)
+                    for (int cz = 0; cz < PitVoxels.ChunkCountZ; cz++)
+                    {
+                        if (!pit.ChunkNeeded(cx, cy, cz)) continue;
+                        need++;
+                        var cm = pit.BuildChunk(cx, cy, cz);
+                        if (cm != null) tris += cm.TriangleCount;
+                    }
+            Check(tris > 1000, $"整个坑：{need} 个区块，{tris} 个三角，用时 {sw.ElapsedMilliseconds} ms");
+            Check(tris < 900000, "三角面数在可接受范围内");
+        }
+
+        Console.WriteLine($"\n{passed} passed, {failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    static bool AllCool(Hoist h)
+    {
+        for (int c = 0; c < 4; c++) if (h.Heat[c] > 0.7f) return false;
+        return true;
+    }
+
+    static bool NormalsMatch(VoxelMesh m)
+    {
+        foreach (var tris in m.Triangles)
+            for (int i = 0; i < tris.Count; i += 3)
+            {
+                var a = m.Positions[tris[i]]; var b = m.Positions[tris[i + 1]]; var c = m.Positions[tris[i + 2]];
+                float ux = b.X - a.X, uy = b.Y - a.Y, uz = b.Z - a.Z, vx = c.X - a.X, vy = c.Y - a.Y, vz = c.Z - a.Z;
+                float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                var n = m.Normals[tris[i]];
+                if (nx * n.X + ny * n.Y + nz * n.Z <= 0f) return false;
+            }
+        return true;
+    }
+}

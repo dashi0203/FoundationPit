@@ -1,0 +1,6 @@
+{
+    "name": "FoundationPit.Sim",
+    "rootNamespace": "FoundationPit.Sim",
+    "references": [],
+    "noEngineReferences": true
+}

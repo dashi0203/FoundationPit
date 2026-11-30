@@ -1,0 +1,9 @@
+{
+    "name": "FoundationPit.Render",
+    "rootNamespace": "FoundationPit.Render",
+    "references": [
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "FoundationPit.RenderSettings"
+    ]
+}

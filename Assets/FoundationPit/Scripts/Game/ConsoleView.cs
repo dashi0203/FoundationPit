@@ -1,0 +1,387 @@
+using System.Collections.Generic;
+using FoundationPit.Sim;
+using UnityEngine;
+
+namespace FoundationPit.Game
+{
+    /// <summary>
+    /// 平台上的控制台（图 3）：代码拼几何，贴图由美术做（tex_console_paint、tex_gauge_face、tex_digits…）。
+    /// 控制台在平台后边中间（占 I = 2、3，J = 0 两格），面板朝 +Z（朝护栏门）。玩家面对它时朝 −Z，玩家的右手边是 −X。
+    /// 面板坐标 (u, v)：u 向玩家的右为正（= −x），v 是离甲板的高度。
+    ///
+    /// 5 个操作件：① 电源闸刀 ② 主令手柄 ③ 限位夹（右侧立柱上，蓝 = 上行、红 = 下行）④ 微调手轮 ⑤ 安全制动 STOP。
+    /// 仪表：2 × 2 稳车表盘（左后 4 / 右后 3 / 左前 1 / 右前 2）+ 热量灯、机械深度计数器、电源灯、立柱深度指示器、铅锤。
+    ///
+    /// 操作（按 E 进入特写，鼠标指针放出来）：
+    ///   闸刀：上下拖或点一下 · 主令手柄：上下拖，松手落到最近的挡；滚轮一格一挡
+    ///   手轮：绕圈拖（顺时针 = 往上），一格 45°；滚轮一格一下 · 限位夹：上下拖，滚轮 0.5 m 一格
+    ///   STOP：点一下拍下；拍下以后（或跳闸以后）再点一下 = 顺时针拧复位
+    /// </summary>
+    public sealed class ConsoleView
+    {
+        public enum Control { None, Knife, Lever, Wheel, Stop, UpClip, DownClip }
+
+        public const float PanelZ = -1.115f;
+        public const float ColumnX = -0.52f;
+        public const float ColumnTop = 1.58f, ColumnBottom = 0.58f; // 0 m 和 150 m 的高度
+        public const float LeverDegPerGear = 12f;
+        public const float WheelDegPerClick = 45f;
+
+        public readonly Transform Root;
+        readonly Hoist hoist;
+        readonly AudioBank audio;
+        readonly Dictionary<Collider, Control> controls = new Dictionary<Collider, Control>();
+        readonly Transform[] needles = new Transform[4];
+        readonly float[] needleAngle = new float[4];
+        readonly Material[] lamps = new Material[4];
+        readonly Material[] digits = new Material[5];
+        Material powerLamp;
+        Transform knife, lever, wheel, stopCap, upClip, downClip, pointer, plumb;
+        float knifeAngle = 100f, leverAngle, wheelAngle, stopTwist;
+        float plumbAngleX, plumbAngleZ;
+
+        // 拖动
+        public Control Hover { get; private set; }
+        public Control Active { get; private set; }
+        float dragAccum;
+        float wheelLastScreenAngle;
+        float leverDragAngle;
+
+        // 表盘顺序：图 3 的 2 × 2（左上、右上、左下、右下）对应的角
+        static readonly int[] GaugeCorner = { 3, 2, 0, 1 };
+        static readonly float[] GaugeU = { -0.310f, -0.120f, -0.310f, -0.120f };
+        static readonly float[] GaugeV = { 1.324f, 1.324f, 1.180f, 1.180f };
+
+        public ConsoleView(Transform platform, Hoist hoist, AudioBank audio)
+        {
+            this.hoist = hoist;
+            this.audio = audio;
+            Root = new GameObject("Console").transform;
+            Root.SetParent(platform, false);
+            Build();
+        }
+
+        static Vector3 P(float u, float v, float dz = 0f) => new Vector3(-u, v, PanelZ + dz);
+        static readonly Quaternion FaceOut = Quaternion.identity;                 // 朝 +Z 的面片
+        static readonly Quaternion AxisZ = Quaternion.Euler(90f, 0f, 0f);         // 把圆柱 / 圆环的 Y 轴转到 Z
+
+        /// <summary>特写时相机的位置和看的点（平台局部坐标）。</summary>
+        public static readonly Vector3 FocusCam = new Vector3(-0.05f, 1.2f, -0.48f);
+        public static readonly Vector3 FocusLook = new Vector3(-0.08f, 1.1f, PanelZ);
+
+        Material Paint => Mats.Textured("tex_console_paint", new Color(0.42f, 0.48f, 0.4f));
+        static Material Bakelite => Mats.Solid(new Color(0.08f, 0.08f, 0.08f));
+        static Material Steel => Mats.Solid(new Color(0.62f, 0.63f, 0.64f));
+
+        GameObject Plate(string tex, float u, float v, float w, float h, Color fallback, float dz = 0.002f)
+        {
+            return MeshKit.Make(tex, MeshKit.Quad(w, h, new Rect(0, 0, 1, 1)), Mats.Textured(tex, fallback), Root, P(u, v, dz), FaceOut);
+        }
+
+        void AddControl(GameObject go, Control c, Vector3 size, Vector3 center)
+        {
+            var bc = go.AddComponent<BoxCollider>();
+            bc.size = size;
+            bc.center = center;
+            controls[bc] = c;
+        }
+
+        void Build()
+        {
+            // 机身
+            MeshKit.MakeBox("Pedestal", new Vector3(1.0f, 0.85f, 0.42f), Paint, Root, new Vector3(0f, 0.425f, -1.29f), true, 0.5f);
+            MeshKit.MakeBox("Panel", new Vector3(0.98f, 0.72f, 0.08f), Paint, Root, new Vector3(0f, 1.17f, PanelZ - 0.04f), true, 0.5f);
+            MeshKit.MakeBox("Divider", new Vector3(0.9f, 0.004f, 0.004f), Mats.Solid(new Color(0.25f, 0.3f, 0.24f)), Root, P(0f, 1.057f, 0.002f), false);
+            MeshKit.MakeBox("DividerV", new Vector3(0.004f, 0.37f, 0.004f), Mats.Solid(new Color(0.25f, 0.3f, 0.24f)), Root, P(0.013f, 1.25f, 0.002f), false);
+            Plate("tex_plate_title", 0f, 1.47f, 0.44f, 0.034f, new Color(0.82f, 0.83f, 0.84f));
+
+            // A：平台平面铭牌 + 2 × 2 稳车表盘 + 热量灯
+            Plate("tex_plate_plan", -0.2145f, 1.25f, 0.41f, 0.364f, new Color(0.8f, 0.81f, 0.82f));
+            var face = Mats.Textured("tex_gauge_face", new Color(0.95f, 0.93f, 0.86f));
+            for (int g = 0; g < 4; g++)
+            {
+                float u = GaugeU[g], v = GaugeV[g];
+                MeshKit.Make("Gauge" + g, MeshKit.Quad(0.106f, 0.106f, new Rect(0, 0, 1, 1)), face, Root, P(u, v, 0.006f), FaceOut);
+                MeshKit.Make("Bezel" + g, MeshKit.Torus(0.054f, 0.006f, 20, 5), Bakelite, Root, P(u, v, 0.007f), AxisZ);
+                var pivot = new GameObject("Needle" + g).transform;
+                pivot.SetParent(Root, false);
+                pivot.localPosition = P(u, v, 0.009f);
+                MeshKit.MakeBox("n", new Vector3(0.004f, 0.044f, 0.002f), Mats.Solid(new Color(0.1f, 0.08f, 0.06f)), pivot, new Vector3(0f, 0.018f, 0f), false);
+                MeshKit.Make("hub", MeshKit.Cylinder(0.005f, 0.004f, 8), Bakelite, pivot, new Vector3(0, 0, 0.001f), AxisZ);
+                needles[g] = pivot;
+                needleAngle[g] = -135f;
+                var lamp = Mats.Emissive(new Color(0.35f, 0.22f, 0.04f), Color.black);
+                lamps[g] = lamp;
+                MeshKit.Make("Lamp" + g, MeshKit.Cylinder(0.011f, 0.012f, 10), lamp, Root, P(u + 0.055f, v - 0.06f, 0.006f), AxisZ);
+                MeshKit.Make("LampRing" + g, MeshKit.Torus(0.012f, 0.003f, 10, 4), Bakelite, Root, P(u + 0.055f, v - 0.06f, 0.008f), AxisZ);
+            }
+
+            // B：机械深度计数器
+            MeshKit.MakeBox("Counter", new Vector3(0.383f, 0.12f, 0.03f), Bakelite, Root, P(0.2265f, 1.37f, 0.015f), false);
+            MeshKit.MakeBox("CounterWindow", new Vector3(0.345f, 0.062f, 0.004f), Mats.Solid(new Color(0.14f, 0.14f, 0.14f)), Root, P(0.2265f, 1.38f, 0.031f), false);
+            float[] du = { 0.090f, 0.145f, 0.200f, 0.255f, 0.361f };
+            for (int d = 0; d < 5; d++)
+            {
+                var tex = d == 4 ? "tex_digits_red" : "tex_digits";
+                var m = new Material(Mats.Textured(tex, d == 4 ? new Color(0.9f, 0.3f, 0.3f) : Color.white));
+                m.SetTextureScale("_BaseMap", new Vector2(1f, 1f / 11f));
+                digits[d] = m;
+                MeshKit.Make("Digit" + d, MeshKit.Quad(0.042f, 0.05f, new Rect(0, 0, 1, 1)), m, Root, P(du[d], 1.38f, 0.034f), FaceOut);
+            }
+            MeshKit.MakeBox("Dot", new Vector3(0.006f, 0.006f, 0.002f), Mats.Solid(new Color(0.85f, 0.85f, 0.85f)), Root, P(0.308f, 1.358f, 0.034f), false);
+            Plate("tex_plate_glubina", 0.2265f, 1.325f, 0.12f, 0.02f, new Color(0.8f, 0.8f, 0.8f), 0.031f);
+
+            // C：电源灯
+            powerLamp = Mats.Emissive(new Color(0.08f, 0.25f, 0.1f), Color.black);
+            MeshKit.Make("PowerLamp", MeshKit.Cylinder(0.028f, 0.02f, 14), powerLamp, Root, P(0.11f, 1.19f, 0.01f), AxisZ);
+            MeshKit.Make("PowerRing", MeshKit.Torus(0.029f, 0.005f, 14, 4), Mats.Solid(new Color(0.1f, 0.2f, 0.1f)), Root, P(0.11f, 1.19f, 0.018f), AxisZ);
+            Plate("tex_plate_pitanie", 0.11f, 1.13f, 0.075f, 0.022f, new Color(0.8f, 0.8f, 0.8f));
+
+            // ⑤ STOP
+            MeshKit.MakeBox("StopBase", new Vector3(0.18f, 0.18f, 0.03f), Mats.Solid(new Color(0.88f, 0.66f, 0.05f)), Root, P(0.31f, 1.205f, 0.015f), false);
+            stopCap = new GameObject("StopCap").transform;
+            stopCap.SetParent(Root, false);
+            stopCap.localPosition = P(0.31f, 1.205f, 0.05f);
+            var cap = MeshKit.Make("Mushroom", MeshKit.Cylinder(0.052f, 0.03f, 18), Mats.Solid(new Color(0.78f, 0.12f, 0.12f)), stopCap, Vector3.zero, AxisZ);
+            MeshKit.Make("Stem", MeshKit.Cylinder(0.028f, 0.03f, 12), Mats.Solid(new Color(0.45f, 0.08f, 0.08f)), stopCap, new Vector3(0, 0, -0.025f), AxisZ);
+            MeshKit.MakeBox("Mark", new Vector3(0.06f, 0.006f, 0.002f), Mats.Solid(new Color(1f, 0.85f, 0.85f)), stopCap, new Vector3(0, 0.02f, 0.016f), false);
+            AddControl(cap, Control.Stop, new Vector3(0.11f, 0.04f, 0.11f), Vector3.zero);
+            Plate("tex_plate_stop", 0.31f, 1.095f, 0.065f, 0.022f, new Color(0.8f, 0.8f, 0.8f), 0.031f);
+
+            // ① 电源闸刀
+            MeshKit.MakeBox("KnifeBase", new Vector3(0.12f, 0.14f, 0.03f), Mats.Solid(new Color(0.15f, 0.15f, 0.15f)), Root, P(-0.347f, 0.967f, 0.015f), false);
+            MeshKit.MakeBox("KnifeJaw", new Vector3(0.08f, 0.016f, 0.02f), Mats.Solid(new Color(0.69f, 0.55f, 0.34f)), Root, P(-0.347f, 0.905f, 0.04f), false);
+            knife = new GameObject("Knife").transform;
+            knife.SetParent(Root, false);
+            knife.localPosition = P(-0.347f, 0.905f, 0.042f);
+            MeshKit.MakeBox("Blade", new Vector3(0.012f, 0.1f, 0.008f), Steel, knife, new Vector3(0f, 0.05f, 0f), false);
+            var kh = MeshKit.MakeBox("KnifeHandle", new Vector3(0.055f, 0.022f, 0.024f), Bakelite, knife, new Vector3(0f, 0.105f, 0f), false);
+            AddControl(kh, Control.Knife, new Vector3(0.08f, 0.05f, 0.05f), Vector3.zero);
+            Plate("tex_plate_vkl", -0.347f, 0.875f, 0.065f, 0.02f, new Color(0.8f, 0.8f, 0.8f));
+
+            // ② 主令手柄（转轴在面板后面，手柄头沿竖槽上下走）
+            MeshKit.MakeBox("LeverSlot", new Vector3(0.034f, 0.15f, 0.01f), Mats.Solid(new Color(0.12f, 0.12f, 0.12f)), Root, P(-0.149f, 0.966f, 0.005f), false);
+            Plate("tex_plate_khod", -0.105f, 0.966f, 0.03f, 0.15f, new Color(0.8f, 0.8f, 0.8f));
+            lever = new GameObject("Lever").transform;
+            lever.SetParent(Root, false);
+            lever.localPosition = P(-0.149f, 0.966f, -0.06f);
+            MeshKit.MakeBox("Arm", new Vector3(0.012f, 0.012f, 0.12f), Steel, lever, new Vector3(0f, 0f, 0.06f), false);
+            var knob = MeshKit.Make("Knob", MeshKit.Cylinder(0.019f, 0.03f, 12), Bakelite, lever, new Vector3(0f, 0f, 0.125f), AxisZ);
+            AddControl(knob, Control.Lever, new Vector3(0.05f, 0.05f, 0.06f), Vector3.zero);
+
+            // ④ 微调手轮
+            wheel = new GameObject("Wheel").transform;
+            wheel.SetParent(Root, false);
+            wheel.localPosition = P(0.143f, 0.966f, 0.045f);
+            MeshKit.Make("Rim", MeshKit.Torus(0.065f, 0.008f, 24, 6), Bakelite, wheel, Vector3.zero, AxisZ);
+            MeshKit.Make("Hub", MeshKit.Cylinder(0.014f, 0.02f, 10), Steel, wheel, Vector3.zero, AxisZ);
+            for (int s = 0; s < 3; s++)
+            {
+                var spoke = new GameObject("Spoke" + s).transform;
+                spoke.SetParent(wheel, false);
+                spoke.localRotation = Quaternion.Euler(0f, 0f, s * 120f);
+                MeshKit.MakeBox("b", new Vector3(0.008f, 0.06f, 0.008f), Bakelite, spoke, new Vector3(0f, 0.032f, 0f), false);
+            }
+            MeshKit.Make("Crank", MeshKit.Cylinder(0.009f, 0.03f, 8), Bakelite, wheel, new Vector3(-0.046f, 0.046f, 0.02f), AxisZ);
+            AddControl(wheel.gameObject, Control.Wheel, new Vector3(0.15f, 0.15f, 0.04f), Vector3.zero);
+            Plate("tex_plate_tochno", 0.143f, 0.875f, 0.07f, 0.02f, new Color(0.8f, 0.8f, 0.8f));
+
+            // 铅锤（可选）
+            MeshKit.MakeBox("PlumbBracket", new Vector3(0.08f, 0.01f, 0.03f), Mats.Solid(new Color(0.25f, 0.25f, 0.25f)), Root, P(0.363f, 1.035f, 0.015f), false);
+            plumb = new GameObject("Plumb").transform;
+            plumb.SetParent(Root, false);
+            plumb.localPosition = P(0.363f, 1.03f, 0.03f);
+            MeshKit.MakeBox("Chain", new Vector3(0.002f, 0.1f, 0.002f), Steel, plumb, new Vector3(0f, -0.05f, 0f), false);
+            MeshKit.Make("Bob", MeshKit.Cylinder(0.012f, 0.03f, 8), Mats.Solid(new Color(0.55f, 0.47f, 0.33f)), plumb, new Vector3(0f, -0.11f, 0f), Quaternion.identity);
+
+            // D：立柱深度指示器 + ③ 限位夹
+            MeshKit.MakeBox("Column", new Vector3(0.08f, 1.1f, 0.06f), Paint, Root, new Vector3(ColumnX, 1.08f, -1.14f), true, 0.5f);
+            MeshKit.Make("ColumnScale", MeshKit.Quad(0.04f, ColumnTop - ColumnBottom, new Rect(0, 0, 1, 1)), Mats.Textured("tex_column_scale", new Color(0.92f, 0.9f, 0.84f)), Root,
+                new Vector3(ColumnX, (ColumnTop + ColumnBottom) * 0.5f, -1.108f), FaceOut);
+            MeshKit.MakeBox("ColumnCapTop", new Vector3(0.05f, 0.012f, 0.02f), Bakelite, Root, new Vector3(ColumnX, ColumnTop + 0.012f, -1.1f), false);
+            MeshKit.MakeBox("ColumnCapBottom", new Vector3(0.05f, 0.012f, 0.02f), Bakelite, Root, new Vector3(ColumnX, ColumnBottom - 0.012f, -1.1f), false);
+            upClip = MakeClip("UpClip", new Color(0.25f, 0.43f, 0.71f), Control.UpClip);
+            downClip = MakeClip("DownClip", new Color(0.78f, 0.15f, 0.15f), Control.DownClip);
+            pointer = MeshKit.MakeBox("Pointer", new Vector3(0.056f, 0.012f, 0.014f), Mats.Solid(new Color(0.84f, 0.7f, 0.29f)), Root, new Vector3(ColumnX, ColumnTop, -1.094f), false).transform;
+        }
+
+        Transform MakeClip(string name, Color c, Control id)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(Root, false);
+            MeshKit.MakeBox("Clip", new Vector3(0.05f, 0.012f, 0.016f), Mats.Solid(c), t, Vector3.zero, false);
+            MeshKit.MakeBox("Grip", new Vector3(0.018f, 0.024f, 0.022f), Bakelite, t, new Vector3(-0.032f, 0f, 0.004f), false);
+            MeshKit.MakeBox("Bell", new Vector3(0.006f, 0.006f, 0.004f), Mats.Solid(c), t, new Vector3(0.03f, 0f, 0f), false);
+            AddControl(t.gameObject, id, new Vector3(0.09f, 0.03f, 0.04f), new Vector3(-0.01f, 0f, 0.005f));
+            return t;
+        }
+
+        public static float ColumnY(float depth) => Mathf.Lerp(ColumnTop, ColumnBottom, Mathf.Clamp(depth, 0f, 150f) / 150f);
+
+        public static float ColumnDepth(float y) => Mathf.Clamp((ColumnTop - y) / (ColumnTop - ColumnBottom) * 150f, 0f, 150f);
+
+        public Control Pick(Collider c) => c != null && controls.TryGetValue(c, out var id) ? id : Control.None;
+
+        /// <summary>特写模式下每帧：鼠标拖控件。</summary>
+        public void Interact(Camera cam, float dt)
+        {
+            var ray = cam.ScreenPointToRay(GameInput.MousePosition);
+            Hover = Control.None;
+            if (Physics.Raycast(ray, out var hit, 1.5f, ~0, QueryTriggerInteraction.Collide)) Hover = Pick(hit.collider);
+
+            if (GameInput.PrimaryDown && Hover != Control.None)
+            {
+                Active = Hover;
+                dragAccum = 0f;
+                switch (Active)
+                {
+                    case Control.Stop:
+                        if (!hoist.StopLatched && !hoist.Tripped) hoist.PressStop();
+                        else if (hoist.TwistStop()) stopTwist = 1f;
+                        else audio.Play("click", Root.position);
+                        audio.Play("clunk", Root.position);
+                        Active = Control.None;
+                        break;
+                    case Control.Wheel:
+                        wheelLastScreenAngle = ScreenAngle(cam, wheel.position);
+                        break;
+                    case Control.Lever:
+                        leverDragAngle = hoist.Gear * LeverDegPerGear;
+                        break;
+                }
+            }
+            if (Active != Control.None && GameInput.PrimaryHeld)
+            {
+                var md = GameInput.MouseDelta;
+                switch (Active)
+                {
+                    case Control.Knife:
+                        dragAccum += md.y;
+                        if (dragAccum > 25f && !hoist.Power) { hoist.SetPower(true); audio.Play("knife", Root.position); dragAccum = 0f; }
+                        if (dragAccum < -25f && hoist.Power) { hoist.SetPower(false); audio.Play("knife", Root.position); dragAccum = 0f; }
+                        break;
+                    case Control.Lever:
+                        leverDragAngle = Mathf.Clamp(leverDragAngle + md.y * 0.35f, -3.3f * LeverDegPerGear, 3.3f * LeverDegPerGear);
+                        int g = Mathf.Clamp(Mathf.RoundToInt(leverDragAngle / LeverDegPerGear), -3, 3);
+                        if (g != hoist.Gear) { hoist.SetGear(g); audio.Play("notch", Root.position); }
+                        break;
+                    case Control.Wheel:
+                        float a = ScreenAngle(cam, wheel.position);
+                        float d = Mathf.DeltaAngle(wheelLastScreenAngle, a);
+                        wheelLastScreenAngle = a;
+                        dragAccum += -d; // 屏幕上顺时针 = 角度变小
+                        while (dragAccum >= WheelDegPerClick) { dragAccum -= WheelDegPerClick; Click(+1); }
+                        while (dragAccum <= -WheelDegPerClick) { dragAccum += WheelDegPerClick; Click(-1); }
+                        break;
+                    case Control.UpClip:
+                    case Control.DownClip:
+                        var plane = new Plane(Root.TransformDirection(Vector3.forward), Root.TransformPoint(new Vector3(ColumnX, 1f, -1.085f)));
+                        if (plane.Raycast(ray, out float enter))
+                        {
+                            float y = Root.InverseTransformPoint(ray.GetPoint(enter)).y;
+                            float depth = Hoist.SnapClip(ColumnDepth(y));
+                            float before = Active == Control.UpClip ? hoist.UpClipDepth : hoist.DownClipDepth;
+                            if (Active == Control.UpClip) hoist.SetUpClip(depth); else hoist.SetDownClip(depth);
+                            if (Mathf.Abs(before - depth) > 0.01f && Mathf.Abs(Mathf.Repeat(depth, 5f)) < 0.01f) audio.Play("tick", Root.position);
+                        }
+                        break;
+                }
+            }
+            if (GameInput.PrimaryUp || !GameInput.PrimaryHeld) Active = Control.None;
+
+            // 滚轮：精细调
+            int sc = GameInput.ScrollSteps;
+            if (sc != 0)
+            {
+                switch (Hover)
+                {
+                    case Control.Wheel: Click(sc); break;
+                    case Control.Lever: hoist.SetGear(hoist.Gear + sc); audio.Play("notch", Root.position); break;
+                    case Control.UpClip: hoist.SetUpClip(hoist.UpClipDepth - sc * 0.5f); audio.Play("tick", Root.position); break;
+                    case Control.DownClip: hoist.SetDownClip(hoist.DownClipDepth - sc * 0.5f); audio.Play("tick", Root.position); break;
+                }
+            }
+        }
+
+        void Click(int dir)
+        {
+            wheelAngle += dir * WheelDegPerClick;
+            if (hoist.Gear == 0) hoist.Jog(dir);
+            audio.Play("ratchet", Root.position);
+        }
+
+        static float ScreenAngle(Camera cam, Vector3 world)
+        {
+            var c = cam.WorldToScreenPoint(world);
+            var m = GameInput.MousePosition;
+            return Mathf.Atan2(m.y - c.y, m.x - c.x) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>每帧按提升机状态更新指针、灯、计数器、手柄位置。</summary>
+        public void Refresh(float dt, float time)
+        {
+            for (int g = 0; g < 4; g++)
+            {
+                int c = GaugeCorner[g];
+                float load = hoist.Snapped[c] ? 0f : hoist.Load[c];
+                float target = -135f + 270f * Mathf.Clamp(load, 0f, 1.55f) / 1.5f;
+                // 指针有一点惯性和抖动（电机在转时抖得多）
+                float jitter = hoist.Motoring ? Mathf.Sin(time * 37f + g * 2f) * 1.2f : 0f;
+                needleAngle[g] = Mathf.Lerp(needleAngle[g], target + jitter, 1f - Mathf.Exp(-dt * 6f));
+                needles[g].localRotation = Quaternion.Euler(0f, 0f, needleAngle[g]);
+
+                float heat = hoist.Power ? hoist.Heat[c] : 0f;
+                float level = heat < 0.05f ? 0f : 0.2f + 0.8f * heat;
+                if (heat > 0.8f && !(hoist.Tripped && hoist.TripCorner == c)) level *= (Mathf.Sin(time * 14f) > 0f ? 1f : 0.2f);
+                if (hoist.Tripped && hoist.TripCorner == c) level = 1.2f;
+                if (hoist.Snapped[c]) level = Mathf.Sin(time * 4f) > 0 ? 1.2f : 0f;
+                Mats.SetEmission(lamps[g], new Color(1f, 0.62f, 0.1f) * (level * 2.5f));
+            }
+            Mats.SetEmission(powerLamp, hoist.Power ? new Color(0.3f, 1f, 0.35f) * 1.6f : Color.black);
+
+            // 计数器：4 位米 + 1 位红色小数（0.1 m）
+            float depth = Mathf.Max(0f, hoist.Depth);
+            float tenths = depth * 10f;
+            float[] pos = new float[5];
+            float rest = tenths;
+            float carry = Mathf.Repeat(rest, 10f); // 最低位连续转
+            pos[4] = carry;
+            float frac = carry > 9f ? carry - 9f : 0f; // 进位：最后 0.1 那段带着上一位一起转
+            long whole = (long)Mathf.Floor(tenths / 10f);
+            for (int d = 3; d >= 0; d--)
+            {
+                long digit = whole % 10;
+                pos[d] = digit + frac;
+                frac = digit == 9 ? frac : 0f;
+                whole /= 10;
+            }
+            for (int d = 0; d < 5; d++)
+                digits[d].SetTextureOffset("_BaseMap", new Vector2(0f, 1f - (pos[d] + 1f) / 11f));
+
+            // 立柱：指针、两个夹子
+            pointer.localPosition = new Vector3(ColumnX, ColumnY(hoist.Depth), -1.094f);
+            upClip.localPosition = new Vector3(ColumnX + 0.004f, ColumnY(hoist.UpClipDepth), -1.088f);
+            downClip.localPosition = new Vector3(ColumnX + 0.004f, ColumnY(hoist.DownClipDepth), -1.088f);
+
+            // 手柄 / 闸刀 / 手轮 / STOP
+            float leverTarget = Active == Control.Lever ? leverDragAngle : hoist.Gear * LeverDegPerGear;
+            leverAngle = Mathf.Lerp(leverAngle, leverTarget, 1f - Mathf.Exp(-dt * 18f));
+            lever.localRotation = Quaternion.Euler(-leverAngle, 0f, 0f);
+            knifeAngle = Mathf.MoveTowards(knifeAngle, hoist.Power ? 0f : 100f, dt * 600f);
+            knife.localRotation = Quaternion.Euler(knifeAngle, 0f, 0f);
+            wheel.localRotation = Quaternion.Euler(0f, 0f, wheelAngle);
+            stopTwist = Mathf.MoveTowards(stopTwist, 0f, dt * 3f);
+            stopCap.localPosition = P(0.31f, 1.205f, hoist.StopLatched ? 0.036f : 0.05f);
+            stopCap.localRotation = Quaternion.Euler(0f, 0f, stopTwist * 40f);
+
+            // 铅锤：总是指向世界的正下方，带一点摆
+            var platform = Root.parent;
+            var localDown = platform.InverseTransformDirection(Vector3.down);
+            float tx = Mathf.Atan2(-localDown.z, -localDown.y) * Mathf.Rad2Deg;
+            float tz = Mathf.Atan2(localDown.x, -localDown.y) * Mathf.Rad2Deg;
+            plumbAngleX = Mathf.Lerp(plumbAngleX, tx, 1f - Mathf.Exp(-dt * 4f));
+            plumbAngleZ = Mathf.Lerp(plumbAngleZ, tz, 1f - Mathf.Exp(-dt * 4f));
+            plumb.localRotation = Quaternion.Euler(plumbAngleX, 0f, plumbAngleZ);
+        }
+    }
+}

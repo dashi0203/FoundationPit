@@ -1,0 +1,12 @@
+# FoundationPit — 给 Claude 的项目说明
+
+- 第一人称 PSX 风格的地下垂直探索 + 实体物流游戏原型，Unity 6（6000.3.x）+ URP。设计讨论的结论见 `Docs/`（`Prototype/Spec.md` 是美术和代码的约定，`Diagrams/` 是平台和控制台的示意图）。
+- 用户是一个人开发。回复、文档、代码注释用中文；**游戏内文字（界面、提示、物品名）在代码里一律写英文**；场景里的招牌 / 铭牌是俄文（贴图）。
+- 尺度：1 单位 = 1 m。平台网格 1 大格 = 0.5 m，体素也是 0.5 m。说长度写 m。
+- **规则全部在 `Assets/FoundationPit/Scripts/Sim`**（纯 C#，asmdef `noEngineReferences`，不要引用 UnityEngine）：`Hoist`（四缆张力、倾斜、弹跳、稳车热量、限位、急停）、`PlatformCargo`（网格货物的滑动 / 倒下 / 掉落，网格是唯一真实的状态）、`PitEnvironment`（时间、温度驱动的毒气潮汐 / 风层 / 落冰）、`Voxel/PitVoxels`（解析函数生成体素坑 + 贪心合并）。改规则后跑 `dotnet run --project Tools/SimTests`，保证全部通过。
+- 表现层 `Assets/FoundationPit/Scripts/Game`：`GameRoot` 是入口（`RuntimeInitializeOnLoadMethod`，任意场景 Play 自动搭好一切），每帧顺序固定：时间 → 规则（1/120 s 小步）→ 平台画面 → 人 → 交互 → 环境 → 界面。改了 C# 跑 `python3 Tools/UnityCompileCheck/check.py`（按 asmdef 分程序集编译，新 / 旧输入各一次）。`FoundationPit.Render`（URP 渲染特性）云端编不了，要用户在 Unity 里看。
+- 云端没有 Unity：表现层只能编译检查 + `Tools/PitPreview`（体素坑导出 OBJ，`render_layout.py` 在 Blender 里按代码坐标摆模型渲染）。汇报时说清楚哪些没在 Unity 里验证过。Blender（bpy）装在会话的 scratchpad venv 里，新会话要重新 `pip install bpy`。
+- 美术：Blender 脚本在 `Tools/ArtGen/`，产出 `Assets/FoundationPit/Resources/FoundationPit/Models/{id}.fbx` 和 `Textures/{tex}.png`。**FBX 材质名 = 贴图名**，Unity 侧 `Mats.ForImported` 按名字换成 PSX 材质。模型缺失时 `Models.Spawn` 用盒子占位，游戏照样能跑。导出约定：模型正面朝 Blender −Y，`axis_forward='-Z', axis_up='Y', bake_space_transform=True`；Unity 坐标 = (−x, z, −y)。
+- 贴图只用 CC0（Poly Haven）或自己生成的，来源记在 `Docs/ArtCredits.md`。
+- **没有高光**（PSX 着色器 `Resources/FoundationPit/PitPSXLit.shader` 从 fishshop 来，已删高光）。不要加饥饿 / 口渴 / 精神值。
+- 角的编号（全项目统一，和图 2 一致，护栏门一侧为前，玩家面对控制台时的左右）：0 = 1 号缆 左前 (+x, +z)，1 = 2 号 右前 (−x, +z)，2 = 3 号 右后 (−x, −z)，3 = 4 号 左后 (+x, −z)。

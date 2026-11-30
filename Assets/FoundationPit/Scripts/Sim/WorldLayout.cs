@@ -1,0 +1,67 @@
+namespace FoundationPit.Sim
+{
+    /// <summary>
+    /// 世界布局的全部数字（和 Docs/Prototype/Spec.md 一致，改了两边同步）。
+    /// 深度 = 地表以下多少米（正数）；世界高度 y = −深度。
+    /// </summary>
+    public static class WorldLayout
+    {
+        public const float Cell = 0.5f;          // 大格 / 体素
+        public const float PitRadius = 30f;      // 坑壁半径
+        public const float PitDepth = 150f;      // 坑底深度
+        public const float VoxelGroundRadius = 40f; // 坑口周围这一圈地面是体素
+
+        // 提升线（平台中心）
+        public const float HoistX = 0f;
+        public const float HoistZ = 27f;
+        public const float NorthWallZ = 30f;     // 北壁（提升线这一段是平的竖直面）
+        public const float FlatWallHalfWidth = 12f; // 北壁平整段 x ∈ [−12, 12]
+        public const float SheaveHeight = 22f;   // 天轮高度（地面以上）
+
+        // 平台
+        public const float PlatformHalf = 1.5f;  // 3 m × 3 m
+        public const int GridSize = 6;           // 6 × 6 大格
+        public const float LandingLip = 1.4f;    // 停靠平台从坑壁伸出的长度
+
+        // 稳车房（正面朝井架）
+        public const float WinchHouseZ = 47f;
+
+        // 停靠层
+        public static readonly Landing[] Landings =
+        {
+            new Landing("surface", "Surface station", 0f),
+            new Landing("base", "Shallow base", 12f),
+            new Landing("b1", "B1 Dormitory", 40f),
+            new Landing("b2", "B2 Hospital", 75f),
+            new Landing("b3", "B3 Workshop", 110f),
+            new Landing("core", "Core residential gate", 145f),
+        };
+
+        public const float TopEndStopDepth = -1.0f;    // 顶部终端限位（平台冲过顶站 1 m 就急停）
+        public const float BottomEndStopDepth = 149.0f; // 底部终端限位
+        public const float MinDepth = -2.5f;           // 物理上能到的最高 / 最低
+        public const float MaxDepth = 149.6f;
+
+        // 环境
+        public const float GasHighDepth = 70f;   // 下午毒气最高时的表面深度
+        public const float GasLowDepth = 140f;   // 凌晨最低
+        public const float IceSourceDepth = 55f; // 冰挂源头
+        public const float IceSourceX = 1.2f;
+        public const float DraftTopDepth = 88f;  // 风层
+        public const float DraftBottomDepth = 98f;
+    }
+
+    public readonly struct Landing
+    {
+        public readonly string Id;
+        public readonly string Name;
+        public readonly float Depth;
+
+        public Landing(string id, string name, float depth)
+        {
+            Id = id;
+            Name = name;
+            Depth = depth;
+        }
+    }
+}

@@ -1,0 +1,6 @@
+{
+    "name": "FoundationPit.RenderSettings",
+    "rootNamespace": "FoundationPit.Render",
+    "references": [],
+    "noEngineReferences": false
+}
