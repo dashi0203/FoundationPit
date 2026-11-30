@@ -1,0 +1,95 @@
+# 游戏文字翻译：zh-Hans。每行 英文模板<Tab>译文；{0} 按位置保留；\n = 换行。由 Tools/Loc/extract.py 补表。
+BACKPACK	背包
+Drag to move · R while dragging to rotate · double-click the manual to read · Tab / Esc to close	拖动摆放 · 拖动时按 R 旋转 · 双击手册阅读 · Tab / Esc 关闭
+← → or scroll to turn pages · Esc to close	← → 或滚轮翻页 · Esc 关闭
+DEVELOPER MENU (F2)	开发者菜单（F2）
+Language	语言
+Platform manual	平台操作手册
+Hoist PU-4. Operating instructions. Double-click or right-click to read.	提升机 ПУ-4 操作说明。双击或右键阅读。
+Ratchet straps	棘轮绑带
+For tying cargo down on the platform (F). Taken back when you untie them.	把货物绑在平台上（F）。解开以后收回。
+Ration book	配给券本
+Coupons from the ration station.	配给站发的配给券。
+Wallet	钱包
+Cash from the buyer's truck.	收购车给的现金。
+Gas mask filter	滤毒罐
+Lasts about half a minute in the gas. Recovers in clean air.	在毒气里能撑半分钟左右，回到干净的空气里会慢慢恢复。
+Sold {0} to the buyer for ${1}	把{0}卖给了收购车，得到 ${1}
+Handed {0} to the ration station: {1} coupons	把{0}交给了配给站：{1} 张配给券
+damaged {0}%	损坏 {0}%
+{0} toppled over — something broke	{0}倒了——有东西摔坏了
+{0} toppled over	{0}倒了
+{0} slid out of the gate and fell	{0}从门洞滑出去，掉下去了
+Digging the pit… {0}%	正在挖坑……{0}%
+21:00. The gas is sinking. The platform waits at the north rim of the pit.	21:00。毒气正在下沉。平台停在坑口北边。
+Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down.	走上平台，对着控制台按 E。合闸，设好红色夹子，把手柄往下推。
+Tab opens your backpack. The platform manual is inside.	按 Tab 打开背包，平台操作手册在里面。
+End-stop! The safety brake slammed on.	撞上终端限位！安全制动猛地抱死。
+Winch {0} overheated and tripped. Let it cool, then twist STOP to reset.	{0}的稳车过热跳闸了。等它凉下来，再拧 STOP 复位。
+A loud crack from rope {0}. Strands broken ({1}% worn).	{0}的钢缆一声脆响，断了几股（磨损 {1}%）。
+Rope {0} SNAPPED.	{0}的钢缆断了！
+The plank gave way.	跳板断了。
+You came to on your own doorstep, five hours later. Someone hauled you out. Whatever you were carrying is gone.	五个小时以后，你在自家门口醒来。有人把你拖了出来。手上拿的东西没了。
+PSX on	PSX 开
+PSX off	PSX 关
+The buyer's truck is in town until 22:00	收购车在镇上，待到 22:00
+Buyer's truck: day {0}	收购车：第 {0} 天
+Day {0}	第 {0} 天
+Gas reported at about {0} m	毒气大约在 {0} m
+Coupons {0}    Cash ${1}	配给券 {0}    现金 ${1}
+filter	滤毒罐
+body	身体
+Main power switch — drag up / down	电源闸刀——上下拖
+Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch	主令手柄——上下拖（上 3 挡、下 3 挡，中间 = 抱闸）。滚轮一格一挡
+Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click	微调手轮——绕圈拖，顺时针 = 往上，一格 = 0.5 m（手柄要在 0 挡）。滚轮一格一下
+STOP — click to twist and reset	STOP——点一下拧开复位
+STOP — emergency brake	STOP——安全制动
+Up-travel limit clip — drag along the column, scroll = 0.5 m	上行限位夹——沿立柱拖，滚轮 0.5 m 一格
+Down-travel limit clip — drag along the column, scroll = 0.5 m	下行限位夹——沿立柱拖，滚轮 0.5 m 一格
+E / Esc  step back from the console · hold RMB to look around	E / Esc 离开控制台 · 按住右键转头看
+THE FOUNDATION PIT — prototype	基坑——原型
+WASD walk · Shift run · Ctrl crouch · Space jump	WASD 走 · Shift 跑 · Ctrl 蹲 · 空格 跳
+LMB pick up / place · R rotate · RMB drop	左键 拿起 / 放下 · R 旋转 · 右键 扔下
+F strap cargo on the platform · E gate / console	F 给平台上的货绑带 · E 护栏门 / 控制台
+Tab backpack (the platform manual is inside)	Tab 背包（平台操作手册在里面）
+L head lamp · hold T fast-forward time	L 头灯 · 按住 T 快进时间
+F1 this help · F2 developer menu · F3 debug · F4 PSX on/off	F1 本说明 · F2 开发者菜单 · F3 调试 · F4 PSX 开关
+The gas sinks at night and rises by day.	毒气夜里下沉，白天上涨。
+Ration station (coupons) is east of the pit.	配给站（配给券）在坑的东边。
+The buyer's truck comes every third day (cash).	收购车每三天来一次（现金）。
+Console: power on, set the red clip to where you want to stop, push the lever down.	控制台：合闸，把红色夹子设到要停的深度，把手柄往下推。
+Carrying {0}	抱着 {0}
+Dragging {0}	拖着 {0}
+LMB  place on the platform grid    R  rotate	左键 放到平台网格上    R 旋转
+No room there    R  rotate	这里放不下    R 旋转
+LMB  put down    R  rotate	左键 放下    R 旋转
+LMB  sell to the buyer (${0})	左键 卖给收购车（${0}）
+LMB  hand in at the ration window ({0} coupons)	左键 交给配给站窗口（{0} 张配给券）
+RMB  drop at your feet	右键 扔在脚边
+fragile	易碎
+ration {0} / buyer ${1}	配给站 {0} / 收购车 ${1}
+LMB  pick up	左键 拿起
+LMB  drag (too heavy to lift)	左键 拖（太重了抱不动）
+F  remove strap	F 解开绑带
+F  strap down ({0} straps left)	F 绑上（还剩 {0} 条绑带）
+No straps left	没有绑带了
+Platform gate	护栏门
+E  close the gate	E 关门
+E  open the gate	E 开门
+Hoist control console	提升机控制台
+E  use the console	E 使用控制台
+Sealed blast door	封死的防爆门
+It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.	纹丝不动。门缝里漏出暖风。门后面什么地方，有一台收音机在响。
+Sold {0} for ${1}	{0} 卖了 ${1}
+Parts tote	零件周转箱
+Bench lathe	台式车床
+Cast-iron radiator	铸铁暖气片
+Precision instrument	精密仪器
+Copper cable spool	铜缆盘
+Ration crate	口粮箱
+Medicine box	药品箱
+Child's iron bed	儿童铁床
+front-left (1)	左前（1 号）
+front-right (2)	右前（2 号）
+rear-right (3)	右后（3 号）
+rear-left (4)	左后（4 号）

@@ -23,6 +23,8 @@ namespace FoundationPit.Game
         public string Target;
         public bool InConsole => player.Focusing;
         public System.Action<string> Message;
+        /// <summary>这一帧的 Esc 已经被别的界面用掉了（关菜单），不要再拿来离开控制台。</summary>
+        public bool EscapeUsed;
 
         public Interactor(PlayerRig player, CargoSystem cargo, HoistView hoistView, PlatformCargo platformCargo, WorldBuilder world, AudioBank audio)
         {
@@ -60,7 +62,7 @@ namespace FoundationPit.Game
                 var p = hoistView.Platform;
                 player.UpdateFocus(p.TransformPoint(ConsoleView.FocusCam), p.TransformPoint(ConsoleView.FocusLook), p.up);
                 hoistView.Console.Interact(player.Cam, dt);
-                if (GameInput.InteractDown || GameInput.EscapeDown) ExitConsole();
+                if (GameInput.InteractDown || (GameInput.EscapeDown && !EscapeUsed)) ExitConsole();
                 return;
             }
 
@@ -72,14 +74,14 @@ namespace FoundationPit.Game
                 var c = cargo.Carried;
                 if (GameInput.RotateDown) cargo.CarryRot = (cargo.CarryRot + 1) % 4;
                 var t = cargo.Aim(ray, Reach);
-                string what = $"{c.Def.Name} ({c.Def.Mass:F0} kg)" + (c.Damage > 0.05f ? $", damaged {c.Damage * 100f:F0}%" : "");
-                Target = (c.Def.Carryable ? "Carrying " : "Dragging ") + what;
+                string what = $"{Loc.T(c.Def.Name)} ({c.Def.Mass:F0} kg)" + (c.Damage > 0.05f ? ", " + Loc.F("damaged {0}%", (c.Damage * 100f).ToString("F0")) : "");
+                Target = Loc.F(c.Def.Carryable ? "Carrying {0}" : "Dragging {0}", what);
                 switch (t.Kind)
                 {
-                    case CargoSystem.PlaceKind.Grid: Prompt = t.Ok ? "LMB  place on the platform grid    R  rotate" : "No room there    R  rotate"; break;
-                    case CargoSystem.PlaceKind.Ground: Prompt = "LMB  put down    R  rotate"; break;
-                    case CargoSystem.PlaceKind.Deliver: Prompt = t.Zone.Truck ? $"LMB  sell to the buyer (${Mathf.RoundToInt(c.Def.Cash * (1f - c.Damage))})" : $"LMB  hand in at the ration window ({Mathf.RoundToInt(c.Def.Coupons * (1f - c.Damage))} coupons)"; break;
-                    default: Prompt = "RMB  drop at your feet"; break;
+                    case CargoSystem.PlaceKind.Grid: Prompt = Loc.T(t.Ok ? "LMB  place on the platform grid    R  rotate" : "No room there    R  rotate"); break;
+                    case CargoSystem.PlaceKind.Ground: Prompt = Loc.T("LMB  put down    R  rotate"); break;
+                    case CargoSystem.PlaceKind.Deliver: Prompt = t.Zone.Truck ? Loc.F("LMB  sell to the buyer (${0})", Mathf.RoundToInt(c.Def.Cash * (1f - c.Damage))) : Loc.F("LMB  hand in at the ration window ({0} coupons)", Mathf.RoundToInt(c.Def.Coupons * (1f - c.Damage))); break;
+                    default: Prompt = Loc.T("RMB  drop at your feet"); break;
                 }
                 if (GameInput.PrimaryDown && t.Ok)
                 {
@@ -100,18 +102,19 @@ namespace FoundationPit.Game
             {
                 var v = tag.View;
                 var it = v.Uid >= 0 ? platformCargo.Find(v.Uid) : null;
-                Target = $"{v.Def.Name}  {v.Def.Mass:F0} kg" + (v.Def.Fragile ? "  fragile" : "") + ((it?.Damage ?? v.Damage) > 0.05f ? $"  damaged {(it?.Damage ?? v.Damage) * 100f:F0}%" : "")
-                    + $"   ration {v.Def.Coupons} / buyer ${v.Def.Cash}";
-                Prompt = (v.Def.Carryable ? "LMB  pick up" : "LMB  drag (too heavy to lift)");
-                if (it != null) Prompt += it.Strapped ? "    F  remove strap" : $"    F  strap down ({PlatformCargo.MaxStraps - platformCargo.StrapsUsed} straps left)";
+                float dmg = it?.Damage ?? v.Damage;
+                Target = $"{Loc.T(v.Def.Name)}  {v.Def.Mass:F0} kg" + (v.Def.Fragile ? "  " + Loc.T("fragile") : "") + (dmg > 0.05f ? "  " + Loc.F("damaged {0}%", (dmg * 100f).ToString("F0")) : "")
+                    + "   " + Loc.F("ration {0} / buyer ${1}", v.Def.Coupons, v.Def.Cash);
+                Prompt = Loc.T(v.Def.Carryable ? "LMB  pick up" : "LMB  drag (too heavy to lift)");
+                if (it != null) Prompt += "    " + (it.Strapped ? Loc.T("F  remove strap") : Loc.F("F  strap down ({0} straps left)", PlatformCargo.MaxStraps - platformCargo.StrapsUsed));
                 if (GameInput.PrimaryDown) cargo.PickUp(v);
-                else if (GameInput.StrapDown && it != null && !cargo.ToggleStrap(v)) Message?.Invoke("No straps left");
+                else if (GameInput.StrapDown && it != null && !cargo.ToggleStrap(v)) Message?.Invoke(Loc.T("No straps left"));
                 return;
             }
             if (hit.collider.transform.IsChildOf(hoistView.Gate) || hit.collider.transform == hoistView.Gate)
             {
-                Target = "Platform gate";
-                Prompt = platformCargo.GateOpen ? "E  close the gate" : "E  open the gate";
+                Target = Loc.T("Platform gate");
+                Prompt = Loc.T(platformCargo.GateOpen ? "E  close the gate" : "E  open the gate");
                 if (GameInput.InteractDown)
                 {
                     hoistView.SetGate(!platformCargo.GateOpen);
@@ -121,15 +124,15 @@ namespace FoundationPit.Game
             }
             if (hit.collider.transform.IsChildOf(hoistView.Console.Root))
             {
-                Target = "Hoist control console";
-                Prompt = "E  use the console";
+                Target = Loc.T("Hoist control console");
+                Prompt = Loc.T("E  use the console");
                 if (GameInput.InteractDown) EnterConsole();
                 return;
             }
             if (world.CoreDoorPos != Vector3.zero && Vector3.Distance(hit.point, world.CoreDoorPos + Vector3.up * 1.5f) < 2.2f)
             {
-                Target = "Sealed blast door";
-                Prompt = "It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.";
+                Target = Loc.T("Sealed blast door");
+                Prompt = Loc.T("It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.");
             }
         }
     }

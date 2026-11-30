@@ -53,6 +53,8 @@ namespace FoundationPit.Game
         public static bool LampDown => Down(Key.L);
         public static bool EscapeDown => Down(Key.Escape);
         public static bool HelpDown => Down(Key.F1);
+        public static bool DevMenuDown => Down(Key.F2);
+        public static bool InventoryDown => Down(Key.Tab);
         public static bool DebugDown => Down(Key.F3);
         public static bool PsxToggleDown => Down(Key.F4);
         public static bool FastForwardHeld => Held(Key.T);
@@ -89,6 +91,8 @@ namespace FoundationPit.Game
         public static bool LampDown => Down(KeyCode.L);
         public static bool EscapeDown => Down(KeyCode.Escape);
         public static bool HelpDown => Down(KeyCode.F1);
+        public static bool DevMenuDown => Down(KeyCode.F2);
+        public static bool InventoryDown => Down(KeyCode.Tab);
         public static bool DebugDown => Down(KeyCode.F3);
         public static bool PsxToggleDown => Down(KeyCode.F4);
         public static bool FastForwardHeld => Held(KeyCode.T);

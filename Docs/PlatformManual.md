@@ -1,5 +1,6 @@
 # 升降平台操作手册
 
+> 游戏里的实体手册（背包里那本）是这份的精简版：`Assets/FoundationPit/Resources/FoundationPit/Manual/platform_{en,zh-Hans,ru}.txt`，改了要三份一起改。
 > 本手册里的数字都取自规则层代码（`Assets/FoundationPit/Scripts/Sim/Hoist.cs`、`PlatformCargo.cs`），改了数值要同步这里。
 > 控制台布局见 `Docs/Diagrams/fig3.png`，平台俯视见 `fig2.png`，竖井剖面见 `fig1.png`。
 

@@ -23,6 +23,11 @@ namespace FoundationPit.Game
         Interactor interactor;
         Atmosphere atmo;
         FirstPersonBody body;
+        readonly Backpack backpack = new Backpack();
+        readonly ManualReader reader = new ManualReader();
+        readonly DevMenu devMenu = new DevMenu();
+        bool paused;
+        bool UiOpen => backpack.Open || reader.Open || devMenu.Open;
         readonly Hud hud = new Hud();
         float time;
         bool started;
@@ -81,6 +86,13 @@ namespace FoundationPit.Game
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
+            backpack.OpenManual = () => reader.SetOpen(true);
+            hud.Overlay = (w, h, label, small) =>
+            {
+                backpack.Draw(w, h, label, small, ItemCount);
+                reader.Draw(w, h, small);
+                devMenu.Draw(w, h, label);
+            };
         }
 
         void Update()
@@ -92,7 +104,7 @@ namespace FoundationPit.Game
             world.PumpVoxels(started ? 4f : 12f);
             if (!started)
             {
-                hud.Loading = $"Digging the pit… {world.VoxelProgress * 100f:F0}%";
+                hud.Loading = Loc.F("Digging the pit… {0}%", (world.VoxelProgress * 100f).ToString("F0"));
                 if (world.VoxelsDone)
                 {
                     started = true;
@@ -100,8 +112,9 @@ namespace FoundationPit.Game
                     player.Teleport(world.StartPoint, 200f);
                     player.ControlEnabled = true;
                     cargoSys.Unfreeze();
-                    hud.Push("21:00. The gas is sinking. The platform waits at the north rim of the pit.");
-                    hud.Push("Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down.");
+                    hud.Push(Loc.T("21:00. The gas is sinking. The platform waits at the north rim of the pit."));
+                    hud.Push(Loc.T("Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down."));
+                    hud.Push(Loc.T("Tab opens your backpack. The platform manual is inside."));
                 }
                 atmo.Update(dt, time, player.Cam, player, vitals);
                 return;
@@ -110,15 +123,29 @@ namespace FoundationPit.Game
             // ---- 按键 ----
             if (GameInput.HelpDown) hud.ShowHelp = !hud.ShowHelp;
             if (GameInput.DebugDown) hud.ShowDebug = !hud.ShowDebug;
-            if (GameInput.PsxToggleDown) { PsxGlobals.Toggle(); hud.Push(PsxGlobals.Name); }
+            if (GameInput.PsxToggleDown) { PsxGlobals.Toggle(); hud.Push(Loc.T(PsxGlobals.Name)); }
             if (GameInput.LampDown) { player.HeadLamp.enabled = !player.HeadLamp.enabled; audio.Play("click", player.transform.position); }
             env.TimeScale = GameInput.FastForwardHeld ? 40f : 1f;
-            if (GameInput.EscapeDown && !player.Focusing)
+            // 界面：Tab 背包（手册在里面）、F2 开发者菜单；Esc 先关最上面那一层
+            if (GameInput.InventoryDown && !player.Focusing)
             {
-                bool locked = Cursor.lockState == CursorLockMode.Locked;
-                Cursor.lockState = locked ? CursorLockMode.None : CursorLockMode.Locked;
-                Cursor.visible = locked;
+                if (reader.Open) reader.SetOpen(false);
+                else backpack.SetOpen(!backpack.Open);
+                if (cargoSys.Carried == null) cargoSys.HideGhost();
             }
+            if (GameInput.DevMenuDown) devMenu.SetOpen(!devMenu.Open);
+            interactor.EscapeUsed = false;
+            if (GameInput.EscapeDown)
+            {
+                interactor.EscapeUsed = UiOpen;
+                if (reader.Open) reader.SetOpen(false);
+                else if (backpack.Open) backpack.SetOpen(false);
+                else if (devMenu.Open) devMenu.SetOpen(false);
+                else if (!player.Focusing) paused = !paused;
+            }
+            bool wantCursor = UiOpen || player.Focusing || paused;
+            Cursor.lockState = wantCursor ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = wantCursor;
 
             env.Advance(dt);
             if (world.Truck != null && world.Truck.activeSelf != env.TruckPresent) world.Truck.SetActive(env.TruckPresent);
@@ -151,7 +178,7 @@ namespace FoundationPit.Game
 
             // ---- 人 ----
             player.SpeedFactor = cargoSys.UpdateCarry(player);
-            player.ControlEnabled = Cursor.lockState == CursorLockMode.Locked || player.Focusing;
+            player.ControlEnabled = !UiOpen && !paused;
             player.Tick(dt);
             if (player.LastFallDistance > 3.5f)
             {
@@ -160,7 +187,8 @@ namespace FoundationPit.Game
             }
             LoadPlanks(dt);
             cargoSys.UpdateCarry(player);
-            interactor.Update(dt);
+            if (!UiOpen) interactor.Update(dt);
+            else { interactor.Prompt = null; interactor.Target = null; }
 
             // ---- 环境 / 身体 ----
             atmo.Update(dt, time, player.Cam, player, vitals);
@@ -239,6 +267,19 @@ namespace FoundationPit.Game
             body.Update(dt, player, player.Focusing ? 0.22f : 0.2f, player.CrouchAmount, player.Focusing ? 20f : 0f, hands);
         }
 
+        /// <summary>背包里每件东西右下角的数字。</summary>
+        string ItemCount(string id)
+        {
+            switch (id)
+            {
+                case "straps": return "×" + (PlatformCargo.MaxStraps - cargo.StrapsUsed);
+                case "ration_book": return economy.Coupons.ToString();
+                case "wallet": return "$" + economy.Cash;
+                case "filter": return Mathf.RoundToInt(vitals.Filter * 100f) + "%";
+                default: return null;
+            }
+        }
+
         void HandleHoistEvents()
         {
             var at = hoistView.Platform.position + Vector3.up;
@@ -248,10 +289,10 @@ namespace FoundationPit.Game
                 {
                     case HoistEventKind.Bell: audio.Play("bell", at, 0.8f); break;
                     case HoistEventKind.ClipStop: audio.Play("clunk", at, 0.8f); break;
-                    case HoistEventKind.EndStop: audio.Play("clunk", at, 1f, 0.7f); audio.Play("thud", at, 1f, 0.6f); hud.Push("End-stop! The safety brake slammed on."); break;
-                    case HoistEventKind.Trip: audio.Play("trip", at); hud.Push($"Winch {Hoist.CornerName[e.Corner]} overheated and tripped. Let it cool, then twist STOP to reset."); break;
-                    case HoistEventKind.RopeDamaged: audio.Play("snap", at, 0.5f, 1.6f); hud.Push($"A loud crack from rope {Hoist.CornerName[e.Corner]}. Strands broken ({e.Amount * 100f:F0}% worn)."); break;
-                    case HoistEventKind.RopeSnapped: audio.Play("snap", at, 1f, 0.9f); hud.Push($"Rope {Hoist.CornerName[e.Corner]} SNAPPED."); break;
+                    case HoistEventKind.EndStop: audio.Play("clunk", at, 1f, 0.7f); audio.Play("thud", at, 1f, 0.6f); hud.Push(Loc.T("End-stop! The safety brake slammed on.")); break;
+                    case HoistEventKind.Trip: audio.Play("trip", at); hud.Push(Loc.F("Winch {0} overheated and tripped. Let it cool, then twist STOP to reset.", Loc.T(Hoist.CornerName[e.Corner]))); break;
+                    case HoistEventKind.RopeDamaged: audio.Play("snap", at, 0.5f, 1.6f); hud.Push(Loc.F("A loud crack from rope {0}. Strands broken ({1}% worn).", Loc.T(Hoist.CornerName[e.Corner]), (e.Amount * 100f).ToString("F0"))); break;
+                    case HoistEventKind.RopeSnapped: audio.Play("snap", at, 1f, 0.9f); hud.Push(Loc.F("Rope {0} SNAPPED.", Loc.T(Hoist.CornerName[e.Corner]))); break;
                     case HoistEventKind.Jolt: cargo.Jolt(e.Amount); if (e.Amount > 0.9f) audio.Play("thud", at, Mathf.Clamp01(e.Amount - 0.5f), 0.8f); break;
                     case HoistEventKind.StopPressed: audio.Play("clunk", at, 1f, 0.9f); break;
                     case HoistEventKind.Crash: audio.Play("thud", at, 1f, 0.5f); break;
@@ -268,7 +309,7 @@ namespace FoundationPit.Game
             float kg = ItemCatalog.PlayerMass + (cargoSys.Carried != null ? cargoSys.Carried.Def.Mass : 0f);
             bool was = plank.Broken;
             plank.Load(kg, dt, audio);
-            if (!was && plank.Broken) hud.Push("The plank gave way.");
+            if (!was && plank.Broken) hud.Push(Loc.T("The plank gave way."));
         }
 
         void Blackout()
@@ -278,7 +319,7 @@ namespace FoundationPit.Game
             player.Teleport(world.PlayerHouseDoor + Vector3.up * 0.1f, world.PlayerHouseYaw);
             env.SkipHours(5f);
             vitals.Revive();
-            hud.Push("You came to on your own doorstep, five hours later. Someone hauled you out. Whatever you were carrying is gone.");
+            hud.Push(Loc.T("You came to on your own doorstep, five hours later. Someone hauled you out. Whatever you were carrying is gone."));
         }
 
         void OnGUI()

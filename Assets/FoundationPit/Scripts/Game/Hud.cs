@@ -79,17 +79,17 @@ namespace FoundationPit.Game
             GUI.color = Color.white;
 
             // 左上：时间、天气、钱
-            string truck = env.TruckPresent ? "The buyer's truck is in town until 22:00" : $"Buyer's truck: day {env.NextTruckDay}";
+            string truck = env.TruckPresent ? Loc.T("The buyer's truck is in town until 22:00") : Loc.F("Buyer's truck: day {0}", env.NextTruckDay);
             Label(new Rect(16, 12, 520, 120),
-                $"Day {env.Day}   {env.Clock}   {env.Temperature:F0} °C\n" +
-                $"Gas reported at about {Mathf.RoundToInt(env.GasDepth / 5f) * 5} m\n" +
-                $"Coupons {eco.Coupons}    Cash ${eco.Cash}\n{truck}", small);
+                Loc.F("Day {0}", env.Day) + $"   {env.Clock}   {env.Temperature:F0} °C\n" +
+                Loc.F("Gas reported at about {0} m", Mathf.RoundToInt(env.GasDepth / 5f) * 5) + "\n" +
+                Loc.F("Coupons {0}    Cash ${1}", eco.Coupons, eco.Cash) + "\n" + truck, small);
 
             // 呼吸 / 身体
             if (vit.Filter < 0.999f || vit.Health < 0.999f)
             {
-                Bar(new Rect(16, 130, 180, 10), vit.Filter, new Color(0.7f, 0.8f, 0.3f), "filter");
-                Bar(new Rect(16, 148, 180, 10), vit.Health, new Color(0.8f, 0.3f, 0.25f), "body");
+                Bar(new Rect(16, 130, 180, 10), vit.Filter, new Color(0.7f, 0.8f, 0.3f), Loc.T("filter"));
+                Bar(new Rect(16, 148, 180, 10), vit.Health, new Color(0.8f, 0.3f, 0.25f), Loc.T("body"));
             }
 
             // 准星
@@ -111,13 +111,13 @@ namespace FoundationPit.Game
             {
                 string hover = console.Hover switch
                 {
-                    ConsoleView.Control.Knife => "Main power switch — drag up / down",
-                    ConsoleView.Control.Lever => "Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch",
-                    ConsoleView.Control.Wheel => "Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click",
-                    ConsoleView.Control.Stop => hoist.StopLatched || hoist.Tripped ? "STOP — click to twist and reset" : "STOP — emergency brake",
-                    ConsoleView.Control.UpClip => "Up-travel limit clip — drag along the column, scroll = 0.5 m",
-                    ConsoleView.Control.DownClip => "Down-travel limit clip — drag along the column, scroll = 0.5 m",
-                    _ => "E / Esc  step back from the console",
+                    ConsoleView.Control.Knife => Loc.T("Main power switch — drag up / down"),
+                    ConsoleView.Control.Lever => Loc.T("Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch"),
+                    ConsoleView.Control.Wheel => Loc.T("Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click"),
+                    ConsoleView.Control.Stop => hoist.StopLatched || hoist.Tripped ? Loc.T("STOP — click to twist and reset") : Loc.T("STOP — emergency brake"),
+                    ConsoleView.Control.UpClip => Loc.T("Up-travel limit clip — drag along the column, scroll = 0.5 m"),
+                    ConsoleView.Control.DownClip => Loc.T("Down-travel limit clip — drag along the column, scroll = 0.5 m"),
+                    _ => Loc.T("E / Esc  step back from the console · hold RMB to look around"),
                 };
                 Label(new Rect(w / 2 - 450, h - 64, 900, 40), hover, new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
             }
@@ -136,18 +136,23 @@ namespace FoundationPit.Game
 
             if (ShowHelp)
             {
-                GUI.Box(new Rect(w - 400, 12, 384, 330),
-                    "THE FOUNDATION PIT — prototype\n\n" +
-                    "WASD walk · Shift run · Ctrl crouch · Space jump\n" +
-                    "LMB pick up / place · R rotate · RMB drop\n" +
-                    "F strap cargo on the platform · E gate / console\n" +
-                    "L head lamp · hold T fast-forward time\n" +
-                    "F1 this help · F3 debug · F4 PSX on/off\n\n" +
-                    "The gas sinks at night and rises by day.\n" +
-                    "Ration station (coupons) is east of the pit.\n" +
-                    "The buyer's truck comes every third day (cash).\n" +
-                    "Console: power on, set the red clip to where\n" +
-                    "you want to stop, push the lever down.", box);
+                string[] lines =
+                {
+                    "THE FOUNDATION PIT — prototype", "",
+                    "WASD walk · Shift run · Ctrl crouch · Space jump",
+                    "LMB pick up / place · R rotate · RMB drop",
+                    "F strap cargo on the platform · E gate / console",
+                    "Tab backpack (the platform manual is inside)",
+                    "L head lamp · hold T fast-forward time",
+                    "F1 this help · F2 developer menu · F3 debug · F4 PSX on/off", "",
+                    "The gas sinks at night and rises by day.",
+                    "Ration station (coupons) is east of the pit.",
+                    "The buyer's truck comes every third day (cash).",
+                    "Console: power on, set the red clip to where you want to stop, push the lever down.",
+                };
+                var sb = new System.Text.StringBuilder();
+                foreach (var l in lines) sb.Append(l.Length == 0 ? "" : Loc.T(l)).Append('\n');
+                GUI.Box(new Rect(w - 420, 12, 404, 350), sb.ToString(), box);
             }
 
             if (ShowDebug)
@@ -161,7 +166,11 @@ namespace FoundationPit.Game
                            $"player {player.transform.position}  ride {(player.Ride != null)}";
                 GUI.Box(new Rect(16, h - 230, 760, 110), s, box);
             }
+            Overlay?.Invoke(w, h, new GUIStyle(small) { fontStyle = FontStyle.Bold }, small);
         }
+
+        /// <summary>在界面最上层画的东西（背包、手册、开发者菜单），用同一套缩放。</summary>
+        public System.Action<float, float, GUIStyle, GUIStyle> Overlay;
 
         void Bar(Rect r, float v, Color c, string label)
         {

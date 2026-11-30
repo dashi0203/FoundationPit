@@ -1,0 +1,138 @@
+# Hoist PU-4 · Platform Operating Manual
+How to operate the shaft platform (the hanging stage). Keep this manual with you.
+
+**How the platform hangs**
+The platform is 3 m × 3 m; its floor is a grid of 6 × 6 cells of 0.5 m. The gate is at the front (facing the pit wall and the landings), the console at the back.
+Each corner hangs from one rope, and each rope runs to its own winch in the winch house on the surface. The console drives the four winches through the control cable.
+Two guide ropes are stretched from the headframe down to weights on the pit floor; the platform rides along them and cannot swing far.
+A measuring wheel runs on a guide rope and drives the depth counter. The counter shows the platform's real depth.
+
+**Corner numbers** (standing at the console, facing it)
+No. 4 rear-left　　No. 3 rear-right　(console side)
+No. 1 front-left　　No. 2 front-right　(gate side)
+The four dials on the console are laid out the same way.
+---
+# 1. The five controls
+Press E at the console to step up to it. Hold RMB to look around. E / Esc to step back.
+
+**① Main power switch** (bottom left)　Drag up = on, drag down = off. Without power nothing moves.
+
+**② Master lever** (right of the switch)　Drag up / down, or one notch per scroll step. 3 notches up, 3 down, it stays where you leave it. **Notch 0 = brake.**
+
+**③ Limit clips** (on the column, far right)　**Red = down-travel limit, blue = up-travel limit.** Drag along the column, or 0.5 m per scroll step. When the platform reaches a clip, the power is cut and it stops.
+
+**④ Fine wheel** (bottom middle)　Drag it round, **clockwise = up**, one click = 0.5 m. Works only with the lever at 0.
+
+**⑤ STOP** (top right, red mushroom on yellow)　Click = emergency brake, a hard jolt. After an emergency stop or a trip, click again = twist it out to reset.
+
+Controls on the left half are worked with the left hand, the right half with the right hand.
+---
+# 2. Instruments
+**Winch dials (2 × 2)**　The load on each winch.
+　White (0–0.85): normal.
+　Yellow (0.85–1.30): the winch is heating up.
+　Red (above 1.30): instant trip, and the rope is damaged.
+
+**Lamp under each dial**　That winch's heat.
+　Brighter = hotter; **flashing** = about to trip; **steady** = this one tripped.
+
+**Depth counter**　Four digits of metres + one red digit (0.1 m).
+
+**Power lamp**　Green = power on.
+
+**Depth column**　The yellow pointer follows the platform, 0 m at the top, 150 m at the bottom. The two limit clips sit on it.
+
+**Plumb bob**　Always hangs straight down; if it is off-centre, the platform is tilted.
+---
+# 3. Going down
+**Before you leave**　Close the gate (with it open, cargo slides out through the gap). Place the cargo, strap what needs strapping (F, six straps). Check the time: the gas sinks to 140 m at 02:00 and rises to 70 m at 14:00.
+
+**Procedure**
+1. Power on.
+2. Drag the **red clip** to the target depth.
+3. Check the **blue clip** is where you want to stop on the way back (usually 0 m or 12 m).
+4. Push the lever down: start in **down 1**, add notches once it runs smoothly.
+5. When the **bell** rings (10 m before the clip), shift down.
+6. At the clip the platform stops by itself. The faster and heavier, the further it overshoots (fully loaded in notch 3, about 8 m going down).
+7. Lever back to **0**; line up the floor with the fine wheel.
+
+**Landings**　surface station 0 m · shallow base 12 m · B1 dormitory 40 m · B2 hospital 75 m (scaffold to the east) · B3 workshop 110 m · core residential gate 145 m
+---
+# 4. Loading and balance
+Hold cargo over the deck: a frame snaps to the 0.5 m grid, **green fits, red does not**, R turns it 90°. The console takes the two middle cells at the back.
+
+**Whichever corner the weight leans towards, that rope carries more and the platform dips that way.** The deeper the platform, the softer the ropes, and the more the same imbalance tilts it.
+
+You (80 kg) and whatever you carry count too. Stand on the light side to even it out.
+
+**Heavy cargo makes the platform sink**: a lathe loaded deep down sinks it about 0.4 m, near the top hardly at all. Wind it back up with the fine wheel; a step of up to 0.3 m is fine to walk over.
+
+**Sliding and toppling**: when the tilt beats an item's friction, it slides one cell at a time downhill until the railing or other cargo stops it. Tall, narrow things may topple first. Cargo shakes and scrapes just before it slides. **Strapped cargo neither slides nor topples.**
+
+**Fragile**: precision instruments do not survive emergency stops, falls or ice. Damage lowers the price.
+---
+# 5. Coming back up, and choosing a notch
+Close the gate, check the straps, step up to the console and read the four dials: all white, you can go fast; any yellow, start in **up 1**.
+
+**The higher you go, the lighter it gets**: deep down the hanging rope is longest and heaviest; as you rise the load drops, so add notches one at a time while watching the dials. Shift down at the bell; the blue clip stops you.
+
+**Reading the lamps**
+　One lamp lit → weight leans to that corner: stand in the opposite corner, or move cargo across.
+　Two neighbouring lamps → the load leans to one side: move it to the other side.
+　Three lamps → shift down first, then move weight towards the one cool corner.
+　All four → too heavy: notch 1; if it still heats, unload or push something off.
+　A lamp flashing → shift down now, or it trips in seconds.
+
+At load 1.0, notch 3 trips in about 10 seconds, notch 1 in about 36. Low notches build far less heat per metre: **with an off-centre load, notch 1 often gets through where notch 3 cannot.**
+---
+# 6. Protections
+**Reaching a limit clip**　Power cut, smooth stop (with a little overshoot). Lever to 0. You cannot continue in the same direction until you move the clip; the other direction is free.
+
+**End stops** (1 m above the surface station / 149 m)　The safety brake slams on, a hard jolt. Lever to 0, then go the other way.
+
+**Trip** (a winch overheated)　All four stop; that corner's lamp stays lit. Lever to 0, **wait until every lamp has gone dark**, click STOP to reset.
+
+**STOP pressed**　Instant hard brake; the platform bounces a few times. Click STOP again to reset, lever to 0.
+
+**Power off**　The platform stops and brakes. Power on, lever to 0.
+
+After a power cut, trip, emergency stop or clip stop, **the lever must go back to 0 before anything starts again** (zero interlock).
+---
+# 7. Ropes and shocks
+**Into the red**　Instant trip, and that rope loses 34%. The damage stays.
+
+**Into the red again with more than 66% damage**　The rope snaps: the platform drops at that corner, and loose cargo near it may slide off. The remaining three ropes still work: go back slowly and lightly loaded.
+
+**What drives the load into the red**　Rarely the static weight; usually a **shock**:
+　hitting STOP;
+　going from 0 straight to notch 3;
+　the bounce after a hard stop deep down;
+　falling ice;
+　dropping heavy cargo onto the deck.
+
+The smoother you drive, the safer the ropes. Deep down the ropes are long and springy: after a hard stop the platform bounces several times, and those bounces are what make cargo slide and fragile things break.
+---
+# 8. Environment
+**Gas**　In the bottom of the pit; its surface moves between 70 m (afternoon) and 140 m (before dawn). In the gas the view turns yellow-green, you cough and the filter runs down (about 35 seconds); then it hurts you. Go up.
+
+**Draught layer**　88–98 m, stronger the warmer it is (strongest in the afternoon, calm before dawn). The platform sways; at the peaks loose cargo slides. Strap down and shift down before you pass through.
+
+**Falling ice**　06:00–10:30, **below** the seep at 55 m. Above 55 m you are safe. Ice hitting the platform jolts it and damages the cargo in that cell; it also hurts people.
+
+**The gas comes back**　After dawn. The deeper you go, the earlier you should start back.
+
+**Scaffold** (east of B2)　The planks creak and break under heavy loads. One plank is missing: jump the gap.
+---
+# 9. Troubleshooting: the platform will not move
+Check in this order:
+
+1. **Is the power lamp lit?**　No → power on.
+2. **Has the lever been back to 0?**　After a power cut, trip, emergency stop or clip stop it must go to 0 first.
+3. **Is STOP pressed in?**　Yes → click it to reset.
+4. **Is a lamp lit steadily?**　Tripped → wait for the lamps to go dark, click STOP.
+5. **Is a limit clip in the way?**　Going down with the platform already below the red clip, or going up already above the blue one → move the clip.
+6. **The fine wheel does nothing?**　The lever must be at 0; the clips stop the wheel too.
+
+Still stuck: press F3 and see which of tripped, stop, needZero, clipCut is True.
+
+　　　　　　　　　　　　　　　　　　— Directorate for the Construction of the Common Proletarian House

@@ -1,0 +1,95 @@
+# 游戏文字翻译：ru。每行 英文模板<Tab>译文；{0} 按位置保留；\n = 换行。由 Tools/Loc/extract.py 补表。
+BACKPACK	РЮКЗАК
+Drag to move · R while dragging to rotate · double-click the manual to read · Tab / Esc to close	Перетаскивайте предметы · R при перетаскивании — повернуть · двойной щелчок по руководству — читать · Tab / Esc — закрыть
+← → or scroll to turn pages · Esc to close	← → или колесо — листать · Esc — закрыть
+DEVELOPER MENU (F2)	МЕНЮ РАЗРАБОТЧИКА (F2)
+Language	Язык
+Platform manual	Руководство по клети
+Hoist PU-4. Operating instructions. Double-click or right-click to read.	Подъёмная машина ПУ-4. Инструкция по эксплуатации. Двойной щелчок или правая кнопка — читать.
+Ratchet straps	Стяжные ремни
+For tying cargo down on the platform (F). Taken back when you untie them.	Для крепления груза на клети (F). Возвращаются, когда развязываете.
+Ration book	Талонная книжка
+Coupons from the ration station.	Талоны пункта выдачи.
+Wallet	Кошелёк
+Cash from the buyer's truck.	Наличные от скупщика.
+Gas mask filter	Фильтр противогаза
+Lasts about half a minute in the gas. Recovers in clean air.	В газе хватает примерно на полминуты. В чистом воздухе восстанавливается.
+Sold {0} to the buyer for ${1}	{0}: продано скупщику за ${1}
+Handed {0} to the ration station: {1} coupons	{0}: сдано на пункт выдачи — {1} талонов
+damaged {0}%	повреждено на {0}%
+{0} toppled over — something broke	{0}: упало — что-то сломалось
+{0} toppled over	{0}: упало
+{0} slid out of the gate and fell	{0}: выскользнуло через дверь и упало
+Digging the pit… {0}%	Роем котлован… {0}%
+21:00. The gas is sinking. The platform waits at the north rim of the pit.	21:00. Газ опускается. Клеть ждёт у северного края котлована.
+Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down.	Зайдите на клеть, нажмите E у пульта. Включите питание, поставьте красный зажим, толкните рукоять вниз.
+Tab opens your backpack. The platform manual is inside.	Tab — рюкзак. Внутри руководство по клети.
+End-stop! The safety brake slammed on.	Концевой выключатель! Сработал предохранительный тормоз.
+Winch {0} overheated and tripped. Let it cool, then twist STOP to reset.	Лебёдка {0} перегрелась и отключилась. Дайте остыть, затем поверните СТОП для сброса.
+A loud crack from rope {0}. Strands broken ({1}% worn).	Громкий треск в канате {0}. Порваны пряди (износ {1}%).
+Rope {0} SNAPPED.	Канат {0} ЛОПНУЛ.
+The plank gave way.	Доска проломилась.
+You came to on your own doorstep, five hours later. Someone hauled you out. Whatever you were carrying is gone.	Вы очнулись у своего порога через пять часов. Кто-то вытащил вас. То, что вы несли, пропало.
+PSX on	PSX вкл.
+PSX off	PSX выкл.
+The buyer's truck is in town until 22:00	Скупщик в городе до 22:00
+Buyer's truck: day {0}	Скупщик: день {0}
+Day {0}	День {0}
+Gas reported at about {0} m	Газ примерно на {0} м
+Coupons {0}    Cash ${1}	Талоны {0}    Наличные ${1}
+filter	фильтр
+body	здоровье
+Main power switch — drag up / down	Рубильник питания — тяните вверх / вниз
+Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch	Командоаппарат — тяните вверх / вниз (3 вверх, 3 вниз, середина = тормоз). Колесо — одна позиция
+Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click	Маховик точной подачи — крутите, по часовой = вверх, щелчок = 0,5 м (рукоять на 0). Колесо — один щелчок
+STOP — click to twist and reset	СТОП — щёлкните, чтобы повернуть и сбросить
+STOP — emergency brake	СТОП — аварийный тормоз
+Up-travel limit clip — drag along the column, scroll = 0.5 m	Ограничитель подъёма — тяните вдоль колонки, колесо = 0,5 м
+Down-travel limit clip — drag along the column, scroll = 0.5 m	Ограничитель спуска — тяните вдоль колонки, колесо = 0,5 м
+E / Esc  step back from the console · hold RMB to look around	E / Esc — отойти от пульта · удерживайте ПКМ, чтобы осмотреться
+THE FOUNDATION PIT — prototype	КОТЛОВАН — прототип
+WASD walk · Shift run · Ctrl crouch · Space jump	WASD — идти · Shift — бег · Ctrl — присесть · Пробел — прыжок
+LMB pick up / place · R rotate · RMB drop	ЛКМ — взять / положить · R — повернуть · ПКМ — бросить
+F strap cargo on the platform · E gate / console	F — закрепить груз на клети · E — дверь / пульт
+Tab backpack (the platform manual is inside)	Tab — рюкзак (внутри руководство по клети)
+L head lamp · hold T fast-forward time	L — налобный фонарь · удерживайте T — перемотка времени
+F1 this help · F2 developer menu · F3 debug · F4 PSX on/off	F1 — справка · F2 — меню разработчика · F3 — отладка · F4 — PSX вкл./выкл.
+The gas sinks at night and rises by day.	Ночью газ опускается, днём поднимается.
+Ration station (coupons) is east of the pit.	Пункт выдачи (талоны) — к востоку от котлована.
+The buyer's truck comes every third day (cash).	Скупщик приезжает каждый третий день (наличные).
+Console: power on, set the red clip to where you want to stop, push the lever down.	Пульт: включите питание, поставьте красный зажим на нужную глубину, толкните рукоять вниз.
+Carrying {0}	Несёте: {0}
+Dragging {0}	Тащите: {0}
+LMB  place on the platform grid    R  rotate	ЛКМ — поставить на сетку клети    R — повернуть
+No room there    R  rotate	Здесь не помещается    R — повернуть
+LMB  put down    R  rotate	ЛКМ — положить    R — повернуть
+LMB  sell to the buyer (${0})	ЛКМ — продать скупщику (${0})
+LMB  hand in at the ration window ({0} coupons)	ЛКМ — сдать в окно выдачи ({0} талонов)
+RMB  drop at your feet	ПКМ — бросить под ноги
+fragile	хрупкое
+ration {0} / buyer ${1}	пункт {0} / скупщик ${1}
+LMB  pick up	ЛКМ — взять
+LMB  drag (too heavy to lift)	ЛКМ — тащить (слишком тяжело, чтобы поднять)
+F  remove strap	F — снять ремень
+F  strap down ({0} straps left)	F — закрепить (осталось ремней: {0})
+No straps left	Ремней больше нет
+Platform gate	Дверь клети
+E  close the gate	E — закрыть дверь
+E  open the gate	E — открыть дверь
+Hoist control console	Пульт управления подъёмом
+E  use the console	E — встать за пульт
+Sealed blast door	Запертая гермодверь
+It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.	Не поддаётся. Из-под уплотнителя тянет тёплым воздухом. Где-то за ней играет радио.
+Sold {0} for ${1}	{0}: продано за ${1}
+Parts tote	Ящик с деталями
+Bench lathe	Настольный токарный станок
+Cast-iron radiator	Чугунный радиатор
+Precision instrument	Точный прибор
+Copper cable spool	Барабан медного кабеля
+Ration crate	Ящик с пайками
+Medicine box	Аптечка
+Child's iron bed	Детская железная кровать
+front-left (1)	передний левый (1)
+front-right (2)	передний правый (2)
+rear-right (3)	задний правый (3)
+rear-left (4)	задний левый (4)

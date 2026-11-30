@@ -299,9 +299,10 @@ namespace FoundationPit.Game
                 case PlaceKind.Deliver:
                     Carried = null;
                     int value = economy.Deliver(v.Def, v.Damage, t.Zone.Truck);
-                    LastMessage = t.Zone.Truck
-                        ? $"Sold {v.Def.Name} to the buyer for ${value}" + (v.Damage > 0.05f ? $" (damaged {v.Damage * 100f:F0}%)" : "")
-                        : $"Handed {v.Def.Name} to the ration station: {value} coupons" + (v.Damage > 0.05f ? $" (damaged {v.Damage * 100f:F0}%)" : "");
+                    LastMessage = (t.Zone.Truck
+                        ? Loc.F("Sold {0} to the buyer for ${1}", Loc.T(v.Def.Name), value)
+                        : Loc.F("Handed {0} to the ration station: {1} coupons", Loc.T(v.Def.Name), value))
+                        + (v.Damage > 0.05f ? " (" + Loc.F("damaged {0}%", (v.Damage * 100f).ToString("F0")) + ")" : "");
                     audio.Play("sell", t.Point);
                     Object.Destroy(v.Go);
                     return true;
@@ -355,17 +356,17 @@ namespace FoundationPit.Game
                         v.SlideFrom = v.Go.transform.localPosition;
                         v.SlideT = 0f;
                         audio.Play("thud", v.Go.transform.position, 1f, 0.8f);
-                        LastMessage = $"{v.Def.Name} toppled over" + (v.Def.Fragile ? " — something broke" : "");
+                        LastMessage = Loc.F(v.Def.Fragile ? "{0} toppled over — something broke" : "{0} toppled over", Loc.T(v.Def.Name));
                         break;
                     case CargoEventKind.FellOff:
                         OnPlatform.Remove(e.Uid);
                         var dir = hoist.Platform.TransformDirection(new Vector3(e.Dx, 0f, e.Dz)) * 1.2f;
                         MakeLoose(v, dir);
-                        LastMessage = $"{v.Def.Name} slid out of the gate and fell";
+                        LastMessage = Loc.F("{0} slid out of the gate and fell", Loc.T(v.Def.Name));
                         audio.Play("slide", v.Go.transform.position, 1f, 0.8f);
                         break;
                     case CargoEventKind.Damaged:
-                        if (e.Amount > 0.15f) LastMessage = $"{v.Def.Name} damaged ({(cargo.Find(e.Uid)?.Damage ?? 0f) * 100f:F0}%)";
+                        if (e.Amount > 0.15f) LastMessage = Loc.T(v.Def.Name) + " " + Loc.F("damaged {0}%", ((cargo.Find(e.Uid)?.Damage ?? 0f) * 100f).ToString("F0"));
                         break;
                 }
             }
