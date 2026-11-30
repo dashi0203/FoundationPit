@@ -157,7 +157,7 @@ namespace FoundationPit.Game
         {
             if (soft != null) return soft;
             const int N = 16;
-            soft = new Texture2D(N, N, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "soft" };
+            soft = new Texture2D(N, N, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "soft" };
             var px = new Color[N * N];
             for (int y = 0; y < N; y++)
                 for (int x = 0; x < N; x++)
@@ -181,7 +181,7 @@ namespace FoundationPit.Game
                 v.Add(new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius);
                 uv.Add(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 0.5f + Vector2.one * 0.5f);
             }
-            for (int i = 1; i <= segs; i++) { t.Add(0); t.Add(i + 1); t.Add(i); }
+            for (int i = 1; i <= segs; i++) { t.Add(0); t.Add(i); t.Add(i + 1); } // 正面朝上
             var m = new Mesh { name = "disc" };
             m.SetVertices(v);
             m.SetUVs(0, uv);
@@ -193,7 +193,7 @@ namespace FoundationPit.Game
         static Texture2D GasTexture()
         {
             const int N = 64;
-            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point, name = "gas" };
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, name = "gas" };
             var px = new Color[N * N];
             for (int y = 0; y < N; y++)
                 for (int x = 0; x < N; x++)

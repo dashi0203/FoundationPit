@@ -20,7 +20,7 @@ def railing(m, p0, p1, h, mat, spacing=1.2, post=0.05, rail=0.045, toe=0.1, mid=
             continue
         c = p0 + d * (i / n)
         pw = min(post, rail * 0.85)  # 立柱比扶手细一点、顶在扶手下面，避免共面闪烁
-        m.box(c + V(-pw / 2, 0, -pw / 2), c + V(pw / 2, h - rail * 0.5, pw / 2), mat, skip=("ny",))
+        m.box(c + V(-pw / 2, 0, -pw / 2), c + V(pw / 2, h - rail * 0.5, pw / 2), mat)   # 底面也封上（立在板边上时从下面看得见）
     up = V(0, 1, 0)
     dn = d / L
     # 扶手两端伸过端柱半个柱宽，盖住柱顶

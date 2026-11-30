@@ -228,7 +228,7 @@ def med_box():
     m = Mesh("med_box")
     WH = "tex_paint_white"
     w, d, h = 0.23, 0.2, 0.22
-    m.box((-w, 0, -d), (w, h - 0.06, d), WH, skip=("ny",))
+    m.box((-w, 0.004, -d), (w, h - 0.06, d), WH, skip=("ny",))   # 箱底比防滑脚高 4 mm（翻倒时底面不闪）
     m.box((-w - 0.008, h - 0.06, -d - 0.008), (w + 0.008, h, d + 0.008), WH, skip=())   # 盖子
     m.quad_atlas((0, h + 0.001, 0), (0, 1, 0), 0.22, 0.22, P, R("red_cross"), up=(0, 0, -1))
     m.quad_atlas((0, 0.085, d + 0.001), (0, 0, 1), 0.13, 0.13, P, R("red_cross"))

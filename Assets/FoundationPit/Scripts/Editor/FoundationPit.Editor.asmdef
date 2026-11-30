@@ -1,0 +1,12 @@
+{
+    "name": "FoundationPit.Editor",
+    "rootNamespace": "FoundationPit.EditorTools",
+    "references": [
+        "FoundationPit.Render",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

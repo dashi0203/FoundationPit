@@ -16,6 +16,7 @@ namespace FoundationPit.Game
         public bool ShowHelp = true;
         public bool ShowDebug;
         public string Loading;
+        public float UiScale = 1f;
 
         public void Push(string text)
         {
@@ -47,7 +48,9 @@ namespace FoundationPit.Game
         public void Draw(PitEnvironment env, Economy eco, Vitals vit, Interactor inter, ConsoleView console, Hoist hoist, PlatformCargo cargo, Atmosphere atmo, PlayerRig player)
         {
             Styles();
-            float w = Screen.width, h = Screen.height;
+            float scale = Mathf.Max(1f, Screen.height / 720f) * UiScale;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float w = Screen.width / scale, h = Screen.height / scale;
             if (Loading != null)
             {
                 GUI.color = new Color(0, 0, 0, 0.85f);
@@ -92,8 +95,11 @@ namespace FoundationPit.Game
             // 准星
             if (!inter.InConsole)
             {
-                GUI.color = new Color(1f, 1f, 1f, 0.7f);
-                GUI.DrawTexture(new Rect(w / 2 - 2, h / 2 - 2, 4, 4), Texture2D.whiteTexture);
+                // 准星：对着能交互的东西时变大、变黄
+                bool hot = inter.Prompt != null;
+                float s = hot ? 8f : 4f;
+                GUI.color = hot ? new Color(1f, 0.85f, 0.3f, 0.95f) : new Color(1f, 1f, 1f, 0.7f);
+                GUI.DrawTexture(new Rect(w / 2 - s / 2, h / 2 - s / 2, s, s), Texture2D.whiteTexture);
                 GUI.color = Color.white;
             }
 

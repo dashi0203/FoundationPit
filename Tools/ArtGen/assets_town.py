@@ -47,14 +47,14 @@ def ration_station():
     m.box((-0.9, 0.99, Z), (0.9, 1.05, Z + 0.4), ST, skip=())
     for x in (-0.7, 0.7):
         m.beam((x, 0.99, Z + 0.35), (x, 0.7, Z + 0.02), 0.04, 0.04, ST)
-    m.box((-0.66, 1.85, Z - 0.02), (0.66, 1.92, Z + 0.06), ST)
-    for x in (-0.66, 0.6):
+    m.box((-0.66, 1.845, Z - 0.02), (0.66, 1.92, Z + 0.06), ST)
+    for x in (-0.65, 0.59):   # 铁皮窗框比洞口往里收 1 cm，不和洞口侧面共面
         m.box((x, 1.05, Z - 0.02), (x + 0.06, 1.85, Z + 0.04), ST)
     m.box((-0.75, 1.92, Z), (0.75, 2.1, Z + 0.2), ST)
     m.box((-0.85, 1.05, Z + 0.2), (0.85, 1.08, Z + 0.4), SN, skip=("ny",))
     # 牌子 ПУНКТ ВЫДАЧИ（2.6 x 0.65），挂在窗口上方
     m.box((-1.35, 2.3, Z), (1.35, 3.0, Z + 0.06), ST)
-    m.quad_atlas((0, 2.65, Z + 0.0605), (0, 0, 1), 2.6, 0.65, AT, A("sign_punkt"))
+    m.quad_atlas((0, 2.65, Z + 0.063), (0, 0, 1), 2.6, 0.65, AT, A("sign_punkt"))   # 离底板 3 mm，远处不闪
     m.box((-1.35, 3.0, Z), (1.35, 3.06, Z + 0.07), SN, skip=("ny",))
     # 侧面：铁门（-X）+ 钉板窗（+X）+ 后墙两扇窗
     m.quad_atlas((-X - 0.005, 1.6, -1.2), (-1, 0, 0), 1.0, 2.0, AT, A("door_metal"))
@@ -66,7 +66,7 @@ def ration_station():
     for x in (-2.0, 2.0):
         window_box(m, (x, 1.9, -Z), (0, 0, -1), 1.2, 1.5, PL, AT, A("win_frost"), depth=0.12)
     # 檐口线脚 + 平屋顶
-    m.box((-X - 0.1, H - 0.2, -Z - 0.1), (X + 0.1, H, Z + 0.1), CO)
+    m.box((-X - 0.1, H - 0.2, -Z - 0.1), (X + 0.1, H, Z + 0.1), CO, skip=("py",))   # 顶面就是屋面，不重复
     flat_roof(m, -X - 0.1, X + 0.1, -Z - 0.1, Z + 0.1, H, parapet=0.25, t=0.2)
     downpipe(m, X - 0.25, Z + 0.15, 0.0, H - 0.2, ST, out=(0, 0, 1))
     # 屋顶通风管
@@ -237,11 +237,11 @@ def boiler_house():
         for sx in (-1, 1):
             window_box(m, (sx * X, 2.6, z), (sx, 0, 0), 1.2, 1.5, BR, AT, A("win_frost" if z > 0 else "win_dark"), depth=0.15, sill_mat=CO)
     # 勒脚、檐口砖线脚
-    m.box((-X - 0.12, H - 0.25, -Z - 0.12), (X + 0.12, H, Z + 0.12), BR)
+    m.box((-X - 0.11, H - 0.25, -Z - 0.12), (X + 0.11, H, Z + 0.12), BR)   # 两端比屋面端头缩 1 cm
     # 人字屋顶（瓦楞铁 + 雪），屋脊沿 x
     gable_roof(m, -X - 0.12, X + 0.12, Z + 0.12, -Z - 0.12, H, 5.85, 0.3, "tex_roof_tin", snow=0.15)
     for sx in (-1, 1):   # 山墙三角（砖）
-        x = sx * (X + 0.12)
+        x = sx * (X + 0.11)   # 比屋面端头往里 1 cm，不和铁皮屋面的端面共面
         m.face([(x, H, Z + 0.12), (x, H, -Z - 0.12), (x, 5.8, 0)], BR, normal=(sx, 0, 0))
     # 烟囱：在房子后部，圆锥形砖砌，底径 2.0、顶径 1.2，高 25 m；钢箍、避雷针、爬梯
     cx, cz = 2.5, -2.2
@@ -284,8 +284,9 @@ def player_house():
     w1 = (-1.8, -0.6, 1.2, 2.4)
     wall(m, "x", -X, X, PLH, YE, Z, Z - 0.15, holes=[door, w1], mat=WD, reveal_mat=WD, skip_faces=("in",), skip_edges=("a0", "a1", "y0", "y1"))
     wall(m, "x", -X, X, PLH, YE, -Z, -Z + 0.15, holes=[(-0.6, 0.6, 1.2, 2.4)], mat=WD, skip_faces=("in",), skip_edges=("a0", "a1", "y0", "y1"))
-    wall(m, "z", -Z, Z, PLH, YE, X, X - 0.15, holes=[(-0.6, 0.6, 1.2, 2.4)], mat=WD, skip_faces=("in",), skip_edges=("y0", "y1"))
-    wall(m, "z", -Z, Z, PLH, YE, -X, -X + 0.15, mat=WD, skip_faces=("in",), skip_edges=("y0", "y1"))
+    # 侧墙的端面会和前后墙外皮共面（转角由前后墙盖住），所以不出端面
+    wall(m, "z", -Z, Z, PLH, YE, X, X - 0.15, holes=[(-0.6, 0.6, 1.2, 2.4)], mat=WD, skip_faces=("in",), skip_edges=("a0", "a1", "y0", "y1"))
+    wall(m, "z", -Z, Z, PLH, YE, -X, -X + 0.15, mat=WD, skip_faces=("in",), skip_edges=("a0", "a1", "y0", "y1"))
     # 墙角立板
     for sx in (-1, 1):
         for sz in (-1, 1):

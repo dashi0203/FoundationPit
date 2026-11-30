@@ -37,6 +37,8 @@ namespace FoundationPit.Game
         public void EnterConsole()
         {
             var p = hoistView.Platform;
+            // 先站到控制台正前方的操作位置（面朝控制台），手才够得到控件
+            player.Teleport(p.TransformPoint(new Vector3(-0.1f, 0.05f, -0.5f)), 180f);
             player.Focus(p.TransformPoint(ConsoleView.FocusCam), p.TransformPoint(ConsoleView.FocusLook));
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

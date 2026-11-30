@@ -41,6 +41,7 @@ namespace FoundationPit.Game
         public static bool PrimaryHeld => M != null && M.leftButton.isPressed;
         public static bool PrimaryUp => M != null && M.leftButton.wasReleasedThisFrame;
         public static bool SecondaryDown => M != null && M.rightButton.wasPressedThisFrame;
+        public static bool SecondaryHeld => M != null && M.rightButton.isPressed;
         public static int ScrollSteps => M == null ? 0 : System.Math.Sign(M.scroll.ReadValue().y);
 
         public static bool Sprint => Held(Key.LeftShift);
@@ -76,6 +77,7 @@ namespace FoundationPit.Game
         public static bool PrimaryHeld => Input.GetMouseButton(0);
         public static bool PrimaryUp => Input.GetMouseButtonUp(0);
         public static bool SecondaryDown => Input.GetMouseButtonDown(1);
+        public static bool SecondaryHeld => Input.GetMouseButton(1);
         public static int ScrollSteps => System.Math.Sign(Input.mouseScrollDelta.y);
 
         public static bool Sprint => Held(KeyCode.LeftShift);

@@ -146,8 +146,9 @@ namespace FoundationPit.Game
                 for (int j = 0; j < segs; j++)
                 {
                     int a = i * row + j, b = a + row;
-                    t.Add(a); t.Add(b); t.Add(b + 1);
-                    t.Add(a); t.Add(b + 1); t.Add(a + 1);
+                    // 绕向：cross(b−a, c−a) 朝上 = 正面朝上（之前写反了，地面从上面看不见、角色控制器站不住）
+                    t.Add(a); t.Add(b + 1); t.Add(b);
+                    t.Add(a); t.Add(a + 1); t.Add(b + 1);
                 }
             var mesh = new Mesh { name = "Terrain", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(v);

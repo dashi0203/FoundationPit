@@ -64,7 +64,7 @@ namespace FoundationPit.Game
             if (m.HasProperty("_Color")) m.SetColor("_Color", c);
         }
 
-        /// <summary>按名字取贴图（点采样、重复平铺）。找不到返回 null。</summary>
+        /// <summary>按名字取贴图（双线性、重复平铺；不用临近采样：PSX 滤镜自己做 UV 量化）。找不到返回 null。</summary>
         public static Texture2D Texture(string name)
         {
             if (string.IsNullOrEmpty(name)) return null;
@@ -72,7 +72,7 @@ namespace FoundationPit.Game
             t = Resources.Load<Texture2D>("FoundationPit/Textures/" + name);
             if (t != null)
             {
-                t.filterMode = FilterMode.Point;
+                t.filterMode = FilterMode.Bilinear;
                 t.wrapMode = TextureWrapMode.Repeat;
                 t.anisoLevel = 0;
             }
@@ -107,7 +107,7 @@ namespace FoundationPit.Game
                 if (byKey.TryGetValue(key, out var mm)) return mm;
                 mm = NewMaterial(name);
                 Texture t = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : (src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null);
-                if (t != null) { t.filterMode = FilterMode.Point; SetTex(mm, t); SetColor(mm, Color.white); }
+                if (t != null) { t.filterMode = FilterMode.Bilinear; SetTex(mm, t); SetColor(mm, Color.white); }
                 else SetColor(mm, c);
                 byKey[key] = mm;
                 return mm;
@@ -188,7 +188,7 @@ namespace FoundationPit.Game
         {
             Color32 k = c;
             if (noise.TryGetValue(k, out var t)) return t;
-            t = new Texture2D(32, 32, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat, name = "placeholder" };
+            t = new Texture2D(32, 32, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Repeat, name = "placeholder" };
             var px = new Color[32 * 32];
             var rng = new System.Random(k.r * 7 + k.g * 13 + k.b);
             for (int i = 0; i < px.Length; i++)

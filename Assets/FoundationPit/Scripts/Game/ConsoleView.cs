@@ -23,7 +23,7 @@ namespace FoundationPit.Game
 
         public const float PanelZ = -1.115f;
         public const float ColumnX = -0.52f;
-        public const float ColumnTop = 1.58f, ColumnBottom = 0.58f; // 0 m 和 150 m 的高度
+        public const float ColumnTop = 1.48f, ColumnBottom = 0.70f; // 0 m 和 150 m 的高度（特写镜头里上下两端都要看得见）
         public const float LeverDegPerGear = 12f;
         public const float WheelDegPerClick = 45f;
 
@@ -37,6 +37,7 @@ namespace FoundationPit.Game
         readonly Material[] digits = new Material[5];
         Material powerLamp;
         Transform knife, lever, wheel, stopCap, upClip, downClip, pointer, plumb;
+        Transform knifeGrip, leverGrip, wheelGrip, upGrip, downGrip; // 手要握的位置（第一人称身体的手跟着它们）
         float knifeAngle = 100f, leverAngle, wheelAngle, stopTwist;
         float plumbAngleX, plumbAngleZ;
 
@@ -66,8 +67,8 @@ namespace FoundationPit.Game
         static readonly Quaternion AxisZ = Quaternion.Euler(90f, 0f, 0f);         // 把圆柱 / 圆环的 Y 轴转到 Z
 
         /// <summary>特写时相机的位置和看的点（平台局部坐标）。</summary>
-        public static readonly Vector3 FocusCam = new Vector3(-0.05f, 1.2f, -0.48f);
-        public static readonly Vector3 FocusLook = new Vector3(-0.08f, 1.1f, PanelZ);
+        public static readonly Vector3 FocusCam = new Vector3(-0.1f, 1.18f, -0.42f);
+        public static readonly Vector3 FocusLook = new Vector3(-0.14f, 1.1f, PanelZ);
 
         Material Paint => Mats.Textured("tex_console_paint", new Color(0.42f, 0.48f, 0.4f));
         static Material Bakelite => Mats.Solid(new Color(0.08f, 0.08f, 0.08f));
@@ -157,6 +158,7 @@ namespace FoundationPit.Game
             MeshKit.MakeBox("Blade", new Vector3(0.012f, 0.1f, 0.008f), Steel, knife, new Vector3(0f, 0.05f, 0f), false);
             var kh = MeshKit.MakeBox("KnifeHandle", new Vector3(0.055f, 0.022f, 0.024f), Bakelite, knife, new Vector3(0f, 0.105f, 0f), false);
             AddControl(kh, Control.Knife, new Vector3(0.08f, 0.05f, 0.05f), Vector3.zero);
+            knifeGrip = kh.transform;
             Plate("tex_plate_vkl", -0.347f, 0.875f, 0.065f, 0.02f, new Color(0.8f, 0.8f, 0.8f));
 
             // ② 主令手柄（转轴在面板后面，手柄头沿竖槽上下走）
@@ -168,6 +170,7 @@ namespace FoundationPit.Game
             MeshKit.MakeBox("Arm", new Vector3(0.012f, 0.012f, 0.12f), Steel, lever, new Vector3(0f, 0f, 0.06f), false);
             var knob = MeshKit.Make("Knob", MeshKit.Cylinder(0.019f, 0.03f, 12), Bakelite, lever, new Vector3(0f, 0f, 0.125f), AxisZ);
             AddControl(knob, Control.Lever, new Vector3(0.05f, 0.05f, 0.06f), Vector3.zero);
+            leverGrip = knob.transform;
 
             // ④ 微调手轮
             wheel = new GameObject("Wheel").transform;
@@ -182,7 +185,7 @@ namespace FoundationPit.Game
                 spoke.localRotation = Quaternion.Euler(0f, 0f, s * 120f);
                 MeshKit.MakeBox("b", new Vector3(0.008f, 0.06f, 0.008f), Bakelite, spoke, new Vector3(0f, 0.032f, 0f), false);
             }
-            MeshKit.Make("Crank", MeshKit.Cylinder(0.009f, 0.03f, 8), Bakelite, wheel, new Vector3(-0.046f, 0.046f, 0.02f), AxisZ);
+            wheelGrip = MeshKit.Make("Crank", MeshKit.Cylinder(0.009f, 0.03f, 8), Bakelite, wheel, new Vector3(-0.046f, 0.046f, 0.02f), AxisZ).transform;
             AddControl(wheel.gameObject, Control.Wheel, new Vector3(0.15f, 0.15f, 0.04f), Vector3.zero);
             Plate("tex_plate_tochno", 0.143f, 0.875f, 0.07f, 0.02f, new Color(0.8f, 0.8f, 0.8f));
 
@@ -195,13 +198,15 @@ namespace FoundationPit.Game
             MeshKit.Make("Bob", MeshKit.Cylinder(0.012f, 0.03f, 8), Mats.Solid(new Color(0.55f, 0.47f, 0.33f)), plumb, new Vector3(0f, -0.11f, 0f), Quaternion.identity);
 
             // D：立柱深度指示器 + ③ 限位夹
-            MeshKit.MakeBox("Column", new Vector3(0.08f, 1.1f, 0.06f), Paint, Root, new Vector3(ColumnX, 1.08f, -1.14f), true, 0.5f);
+            MeshKit.MakeBox("Column", new Vector3(0.08f, ColumnTop - ColumnBottom + 0.1f, 0.06f), Paint, Root, new Vector3(ColumnX, (ColumnTop + ColumnBottom) * 0.5f, -1.14f), true, 0.5f);
             MeshKit.Make("ColumnScale", MeshKit.Quad(0.04f, ColumnTop - ColumnBottom, new Rect(0, 0, 1, 1)), Mats.Textured("tex_column_scale", new Color(0.92f, 0.9f, 0.84f)), Root,
                 new Vector3(ColumnX, (ColumnTop + ColumnBottom) * 0.5f, -1.108f), FaceOut);
             MeshKit.MakeBox("ColumnCapTop", new Vector3(0.05f, 0.012f, 0.02f), Bakelite, Root, new Vector3(ColumnX, ColumnTop + 0.012f, -1.1f), false);
             MeshKit.MakeBox("ColumnCapBottom", new Vector3(0.05f, 0.012f, 0.02f), Bakelite, Root, new Vector3(ColumnX, ColumnBottom - 0.012f, -1.1f), false);
             upClip = MakeClip("UpClip", new Color(0.25f, 0.43f, 0.71f), Control.UpClip);
             downClip = MakeClip("DownClip", new Color(0.78f, 0.15f, 0.15f), Control.DownClip);
+            upGrip = upClip.Find("Grip");
+            downGrip = downClip.Find("Grip");
             pointer = MeshKit.MakeBox("Pointer", new Vector3(0.056f, 0.012f, 0.014f), Mats.Solid(new Color(0.84f, 0.7f, 0.29f)), Root, new Vector3(ColumnX, ColumnTop, -1.094f), false).transform;
         }
 
@@ -215,6 +220,28 @@ namespace FoundationPit.Game
             AddControl(t.gameObject, id, new Vector3(0.09f, 0.03f, 0.04f), new Vector3(-0.01f, 0f, 0.005f));
             return t;
         }
+
+        /// <summary>控件的握点（世界坐标）和用哪只手：面板左半边（玩家的左边）用左手，右半边用右手。</summary>
+        public bool Grip(Control c, out Vector3 pos, out bool leftHand)
+        {
+            Transform t = null;
+            leftHand = false;
+            switch (c)
+            {
+                case Control.Knife: t = knifeGrip; leftHand = true; break;
+                case Control.Lever: t = leverGrip; leftHand = true; break;
+                case Control.Wheel: t = wheelGrip; break;
+                case Control.Stop: t = stopCap; break;
+                case Control.UpClip: t = upGrip; break;
+                case Control.DownClip: t = downGrip; break;
+            }
+            // 手掌中心在握点前面一点（朝玩家）
+            pos = t != null ? t.position + Root.TransformDirection(Vector3.forward) * 0.03f : Vector3.zero;
+            return t != null;
+        }
+
+        /// <summary>两只手不操作时放在控制台下沿（世界坐标）。</summary>
+        public Vector3 RestHand(bool left) => Root.TransformPoint(left ? P(-0.3f, 0.86f, 0.07f) : P(0.22f, 0.86f, 0.07f));
 
         public static float ColumnY(float depth) => Mathf.Lerp(ColumnTop, ColumnBottom, Mathf.Clamp(depth, 0f, 150f) / 150f);
 

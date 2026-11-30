@@ -8,6 +8,7 @@
 - 云端没有 Unity：表现层只能编译检查 + `Tools/PitPreview`（体素坑导出 OBJ，`render_layout.py` 在 Blender 里按代码坐标摆模型渲染）。汇报时说清楚哪些没在 Unity 里验证过。Blender（bpy）装在会话的 scratchpad venv 里，新会话要重新 `pip install bpy`。
 - 美术：Blender 脚本在 `Tools/ArtGen/`，产出 `Assets/FoundationPit/Resources/FoundationPit/Models/{id}.fbx` 和 `Textures/{tex}.png`。**FBX 材质名 = 贴图名**，Unity 侧 `Mats.ForImported` 按名字换成 PSX 材质。模型缺失时 `Models.Spawn` 用盒子占位，游戏照样能跑。导出约定：模型正面朝 Blender −Y，`axis_forward='-Z', axis_up='Y', bake_space_transform=True`；Unity 坐标 = (−x, z, −y)。
 - 贴图只用 CC0（Poly Haven）或自己生成的，来源记在 `Docs/ArtCredits.md`。
+- **贴图一律双线性采样，不用临近采样（Point）**：PSX 着色器 / 滤镜（从 fishshop 来）自己会做 UV 量化，再用临近采样就重复了（2026-11-30 用户定）。代码里生成的贴图也一样。
 - **没有高光**（PSX 着色器 `Resources/FoundationPit/PitPSXLit.shader` 从 fishshop 来，已删高光）。不要加饥饿 / 口渴 / 精神值。
 - 角的编号（全项目统一，和图 2 一致，护栏门一侧为前，玩家面对控制台时的左右）：0 = 1 号缆 左前 (+x, +z)，1 = 2 号 右前 (−x, +z)，2 = 3 号 右后 (−x, −z)，3 = 4 号 左后 (+x, −z)。
 - **每次推送更新后，回复结尾必须附上给 Codex 的同步模板**（`Docs/CodexSync.md`，原样复制，**放在一个 ```text 代码框里方便用户一键复制**，并在代码框前注明这次的最新提交号和提交信息）。模板只做 fetch / switch / ff-only merge 和核对，不让 Codex 改任何文件。开发分支是 `claude/clever-mendel-pzrqic`，只允许快进，不 merge、不 force。

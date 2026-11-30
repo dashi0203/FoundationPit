@@ -2,6 +2,8 @@
 
 第一人称 PSX 风格的地下垂直探索 + 实体物流原型。Unity 6 + URP。场景全部由代码搭建：**打开任意场景点 Play 就能玩**。
 
+**怎么玩：看 `Docs/Manual.md`（说明书）。**
+
 设计讨论和示意图见 `Docs/`：
 - `Docs/Prototype/Spec.md`：世界布局、坐标约定、美术资产清单（美术和代码之间的约定）
 - `Docs/Diagrams/`：竖井剖面、平台俯视、控制台布局
@@ -29,7 +31,7 @@
    ```
 
 3. 打开工程，等导入完成。
-4. （推荐）加上 PSX 后处理：在 `Assets/Settings` 里找到 URP 的 Renderer（通常叫 `PC_Renderer`）→ Inspector 底部 **Add Renderer Feature** → **Psx Post Feature**。不加也能玩，只是没有降分辨率和抖色，表面的顶点抖动、仿射贴图仍然有。
+4. PSX 后处理会在打开工程时自动加到 URP 渲染器上。参数在菜单 **FoundationPit → PSX Settings**（选中渲染器，Inspector 里的 *Psx Post Feature*）。
 5. 打开 `SampleScene`（或任意场景）→ **Play**。开头会显示 “Digging the pit…”，体素大坑生成完（几秒）就能动。
 
 模板场景里自带的相机、灯会被自动关掉。

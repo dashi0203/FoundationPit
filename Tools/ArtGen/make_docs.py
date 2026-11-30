@@ -62,12 +62,18 @@ def annotate(path, aid, st):
     im.save(path)
 
 
+def _n(x):
+    """数字：最多 3 位小数，去掉末尾的 0（-0 写成 0）。"""
+    t = ("%.3f" % (x + 0.0)).rstrip("0").rstrip(".")
+    return "0" if t in ("-0", "") else t
+
+
 def _p(v):
-    return "(%s)" % ", ".join("%.3g" % x if abs(x) >= 1e-3 else "0" for x in v)
+    return "(%s)" % ", ".join(_n(x) for x in v)
 
 
 def _rng(b, i):
-    return "%.3g … %.3g" % (b[0][i] + 0.0, b[1][i] + 0.0)
+    return "%s … %s" % (_n(b[0][i]), _n(b[1][i]))
 
 
 def keypoint_section(prev):
@@ -82,22 +88,22 @@ def keypoint_section(prev):
     if "platform" in k:
         r = k["platform"]
         d = r["deck_top"]
-        L.append("| `platform` | 甲板上表面 | y = 0，3 × 3 | y = %.3g，x %s，z %s |" % (d[1][1] + 0.0, _rng(d, 0), _rng(d, 2)))
+        L.append("| `platform` | 甲板上表面 | y = 0，3 × 3 | y = %s，x %s，z %s |" % (_n(d[1][1]), _rng(d, 0), _rng(d, 2)))
         cov = r["front_rail_x_coverage"]
         gap = [cov[i][1] for i in range(len(cov) - 1)], [cov[i + 1][0] for i in range(len(cov) - 1)]
         L.append("| | 前边（+Z）门洞 | x ∈ [−0.5, 0.5] | 护栏只覆盖 x %s → 门洞 x ∈ [%s] |" % (
-            "、".join("[%.3g, %.3g]" % tuple(c) for c in cov),
-            "、".join("%.3g, %.3g" % (a, b) for a, b in zip(*gap))))
+            "、".join("[%s, %s]" % (_n(c[0]), _n(c[1])) for c in cov),
+            "、".join("%s, %s" % (_n(a), _n(b)) for a, b in zip(*gap))))
         L.append("| | 四角吊耳孔心 | (±1.5, 1.1, ±1.5) | %s |" % "、".join(_p(v) for v in r["lug_centers"].values()))
         L.append("| | 稳绳导向套 | (±1.75, 0.3, 0) | %s |" % "、".join(_p(v) for v in r["guide_sleeve_centers"].values()))
     if "landing" in k:
         r = k["landing"]
         L.append("| `landing` | 门框 | 宽 4、高 3、厚 0.6，前脸与坑壁平齐 | x %s、y %s、z %s（前脸 z = %s） |" % (
             _rng(r["concrete_frame"], 0), _rng(r["concrete_frame"], 1), _rng(r["concrete_frame"], 2),
-            "、".join("%.3g" % (z + 0.0) for z in r["frame_front_z"])))
-        L.append("| | 洞口 | — | x %s，顶 y = %s |" % (" / ".join("%.3g" % x for x in r["opening_x"]), "、".join("%.3g" % y for y in r["opening_top_y"])))
+            "、".join(_n(z) for z in r["frame_front_z"])))
+        L.append("| | 洞口 | — | x %s，顶 y = %s |" % (" / ".join(_n(x) for x in r["opening_x"]), "、".join(_n(y) for y in r["opening_top_y"])))
         w = r["walkway_top"]
-        L.append("| | 停靠平台走面 | 往 +Z 伸 1.4 m，顶 y = 0 | y = %.3g，x %s，z %s |" % (w[1][1] + 0.0, _rng(w, 0), _rng(w, 2)))
+        L.append("| | 停靠平台走面 | 往 +Z 伸 1.4 m，顶 y = 0 | y = %s，x %s，z %s |" % (_n(w[1][1]), _rng(w, 0), _rng(w, 2)))
     if "headframe" in k:
         r = k["headframe"]
         L.append("| `headframe` | 基础（四条腿） | x ∈ [−5, 5]、z ∈ [5, 15] | x %s、z %s |" % (_rng(r["foundations"], 0), _rng(r["foundations"], 2)))
@@ -108,21 +114,21 @@ def keypoint_section(prev):
             "x %s、y %s、z %s" % (_rng(b, 0), _rng(b, 1), _rng(b, 2)) for b in r["guide_sheave_brackets"].values()))
     if "winch_house" in k:
         r = k["winch_house"]
-        L.append("| `winch_house` | 正面墙（砖勒脚外皮） | z = 0，房子往 −Z 延伸 8 m | z = %.3g；整体 z %s |" % (r["front_wall_z"] + 0.0, _rng(r["bounds"], 2)))
-        L.append("| | 钢缆口 | y 2.2–3.0、x ±4.5 | x %s、y %s |" % (" / ".join("%.3g" % x for x in r["front_slot"]["x"]), " / ".join("%.3g" % y for y in r["front_slot"]["y"])))
+        L.append("| `winch_house` | 正面墙（砖勒脚外皮） | z = 0，房子往 −Z 延伸 8 m | z = %s；整体 z %s |" % (_n(r["front_wall_z"]), _rng(r["bounds"], 2)))
+        L.append("| | 钢缆口 | y 2.2–3.0、x ±4.5 | x %s、y %s |" % (" / ".join(_n(x) for x in r["front_slot"]["x"]), " / ".join(_n(y) for y in r["front_slot"]["y"])))
         L.append("| | 卷筒中心（直径 1.2、宽 1.2） | (−3/−1/1/3, 1.3, −3) | %s |" % "、".join(_p(v["center"]) for v in r["drums"].values()))
     if "ration_station" in k:
         r = k["ration_station"]
         h = r["hatch_opening"]; c = r["counter"]
         L.append("| `ration_station` | 出货窗口洞 | 宽 1.2、高 0.8、窗台 1.05 | x %s、y %s、z %s（正面墙外皮 z = 3） |" % (_rng(h, 0), _rng(h, 1), _rng(h, 2)))
-        L.append("| | 窗外台面 | 0.4 m 深 | 顶面 y = %.3g，x %s，z %s |" % (c[1][1], _rng(c, 0), _rng(c, 2)))
+        L.append("| | 窗外台面 | 0.4 m 深 | 顶面 y = %s，x %s，z %s |" % (_n(c[1][1]), _rng(c, 0), _rng(c, 2)))
         s = r["sign"]
-        L.append("| | 牌子 ПУНКТ ВЫДАЧИ | 窗口上方 | x %s、y %s、z = %.3g |" % (_rng(s, 0), _rng(s, 1), s[1][2]))
+        L.append("| | 牌子 ПУНКТ ВЫДАЧИ | 窗口上方 | x %s、y %s、z = %s |" % (_rng(s, 0), _rng(s, 1), _n(s[1][2])))
     if "capital_truck" in k:
         r = k["capital_truck"]
         f_ = r["cargo_floor_top"]
-        L.append("| `capital_truck` | 后厢地板 | y = 1.2，z ∈ [−3.75, −0.5] | y = %.3g，x %s，z %s；后门口净宽 x %s，厢内没有障碍物 |" % (
-            f_[1][1], _rng(f_, 0), _rng(f_, 2), "/".join("%.3g" % x for x in r["cargo_inner_walls_x"][1:3])))
+        L.append("| `capital_truck` | 后厢地板 | y = 1.2，z ∈ [−3.75, −0.5] | y = %s，x %s，z %s；后门口净宽 x %s，厢内没有障碍物 |" % (
+            _n(f_[1][1]), _rng(f_, 0), _rng(f_, 2), "/".join(_n(x) for x in r["cargo_inner_walls_x"][1:3])))
     return L
 
 
@@ -130,6 +136,8 @@ def main(prev, docs):
     stats = json.load(open(os.path.join(prev, "_stats.json")))
     sp, order = specs()
     order = [a for a in order if a in stats] + sorted(a for a in stats if a not in order)
+    gorder = ["pit", "surface", "cargo", "town", "under", "char", "misc"]
+    order.sort(key=lambda a: gorder.index(sp.get(a, ("", "misc"))[1]) if sp.get(a, ("", "misc"))[1] in gorder else 99)  # 同组放在一起（稳定排序）
     for a in order:
         annotate(os.path.join(prev, a + ".png"), a, stats[a])
     # 总览
@@ -185,7 +193,7 @@ def main(prev, docs):
     C = ["# 美术素材授权记录\n",
          "所有第三方贴图都来自 [Poly Haven](https://polyhaven.com)，授权 **CC0**（公有领域，可商用，不需要署名；这里记录来源备查）。",
          "下载的是 1k 的 diffuse（`api.polyhaven.com/files/{id}` → `Diffuse/1k/jpg`），在 `Tools/ArtGen/make_textures.py` 里缩小、调色、量化成 PS1 风格。",
-         "其他贴图（文字、表盘、铭牌、窗户、标志、卡车涂装）都是用 PIL 自己画的，字体：DejaVu Sans（Bitstream Vera 授权）、文泉驿正黑（GPL + 字体例外）——只是把字渲染成图片，不分发字体文件。",
+         "其他贴图（文字、表盘、铭牌、窗户、标志、卡车涂装）都是用 PIL 自己画的，贴图里的字用 DejaVu Sans（Bitstream Vera 授权），预览图上的中文标注用文泉驿正黑（GPL + 字体例外）——都只是把字渲染成图片，不分发字体文件。",
          "人物 `recycler_idle` 用的是项目里已有的 `Art/Characters/Recycler`（见那里的 README）。\n",
          "| Poly Haven 资产 | 链接 | 授权 | 用在 |", "|---|---|---|---|"]
     for s in sorted(ids):

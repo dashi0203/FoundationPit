@@ -22,6 +22,7 @@ namespace FoundationPit.Game
         PlayerRig player;
         Interactor interactor;
         Atmosphere atmo;
+        FirstPersonBody body;
         readonly Hud hud = new Hud();
         float time;
         bool started;
@@ -71,6 +72,7 @@ namespace FoundationPit.Game
 
             player = PlayerRig.Create(transform, world.StartPoint, 200f);
             player.RideCandidate = hoistView.Platform;
+            body = new FirstPersonBody(transform);
             player.ControlEnabled = false;
             interactor = new Interactor(player, cargoSys, hoistView, cargo, world, audio) { Message = hud.Push };
             atmo = new Atmosphere(transform, env, hoist, cargo, hoistView, audio, world);
@@ -171,6 +173,7 @@ namespace FoundationPit.Game
             if (vitals.Down) Blackout();
 
             hoistView.Console.Refresh(dt, time);
+            UpdateBody(dt);
 
             // ---- 电机声 / 摩擦声 ----
             float sp = Mathf.Abs(hoist.WinchSpeed);
@@ -179,6 +182,52 @@ namespace FoundationPit.Game
             float shake = 0f;
             foreach (var it in cargo.Items) shake = Mathf.Max(shake, it.Shake);
             audio.Scrape.volume = shake * 0.35f;
+        }
+
+        /// <summary>第一人称身体：手放到哪里。</summary>
+        void UpdateBody(float dt)
+        {
+            var hands = new FirstPersonBody.HandTargets();
+            var con = hoistView.Console;
+            if (player.Focusing)
+            {
+                hands.HasLeft = hands.HasRight = true;
+                hands.Weight = 1f;
+                hands.Left = con.RestHand(true);
+                hands.Right = con.RestHand(false);
+                var c = con.Active != ConsoleView.Control.None ? con.Active : con.Hover;
+                if (c != ConsoleView.Control.None && con.Grip(c, out var grip, out bool left))
+                {
+                    float w = con.Active != ConsoleView.Control.None ? 1f : 0.55f; // 悬停时手先伸过去一半
+                    if (left) hands.Left = Vector3.Lerp(hands.Left, grip, w);
+                    else hands.Right = Vector3.Lerp(hands.Right, grip, w);
+                }
+            }
+            else if (cargoSys.Carried != null)
+            {
+                var v = cargoSys.Carried;
+                var t = v.Go.transform;
+                var right = player.Cam.transform.right;
+                right.y = 0f;
+                right.Normalize();
+                hands.HasLeft = hands.HasRight = true;
+                hands.Weight = 1f;
+                if (v.Def.Carryable)
+                {
+                    float half = Mathf.Max(v.Def.SizeX, v.Def.SizeZ) * Sim.WorldLayout.Cell * 0.5f;
+                    var c = t.position + Vector3.up * v.Def.Height * 0.45f;
+                    hands.Left = c - right * (half * 0.9f);
+                    hands.Right = c + right * (half * 0.9f);
+                }
+                else
+                {
+                    // 拖：两只手抓住货物靠近自己这一边的上沿
+                    var near = t.position + Vector3.up * v.Def.Height - player.Facing * (v.Def.SizeZ * Sim.WorldLayout.Cell * 0.4f);
+                    hands.Left = near - right * 0.22f;
+                    hands.Right = near + right * 0.22f;
+                }
+            }
+            body.Update(dt, player, player.Focusing ? 0.24f : 0.15f, player.CrouchAmount, hands);
         }
 
         void HandleHoistEvents()

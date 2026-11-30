@@ -39,10 +39,15 @@ namespace FoundationPit.Game
         Vector3 focusPos;
         Quaternion focusRot;
         float focusBlend;
+        float focusYaw, focusPitch;   // 特写时按住右键转头
+        public const float FocusFov = 82f;
+        public const float NormalFov = 70f;
         float fallStartY;
         public float LastFallDistance { get; private set; }
 
         public bool Focusing => focusing;
+        /// <summary>0 = 站着，1 = 完全蹲下（第一人称身体屈膝用）。</summary>
+        public float CrouchAmount => Mathf.Clamp01((StandEye - eye) / (StandEye - CrouchEye));
         public bool Grounded => cc != null && cc.isGrounded;
         public Vector3 Facing => Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
         public float TotalMassCarried;
@@ -115,7 +120,11 @@ namespace FoundationPit.Game
             focusRot = Quaternion.LookRotation(lookAt - camPos, up);
         }
 
-        public void Unfocus() => focusing = false;
+        public void Unfocus()
+        {
+            focusing = false;
+            focusYaw = focusPitch = 0f;
+        }
 
         public void Tick(float dt)
         {
@@ -193,8 +202,16 @@ namespace FoundationPit.Game
             var normalRot = Quaternion.Euler(pitch, yaw, 0f);
             focusBlend = Mathf.MoveTowards(focusBlend, focusing ? 1f : 0f, dt * 3f);
             float k = focusBlend * focusBlend * (3f - 2f * focusBlend);
+            if (focusing && GameInput.SecondaryHeld)
+            {
+                var look = GameInput.LookDegrees;
+                focusYaw = Mathf.Clamp(focusYaw + look.x, -60f, 60f);
+                focusPitch = Mathf.Clamp(focusPitch - look.y, -45f, 45f);
+            }
+            var fRot = focusRot * Quaternion.Euler(focusPitch, focusYaw, 0f);
             cam.position = Vector3.Lerp(normalPos, focusPos, k);
-            cam.rotation = Quaternion.Slerp(normalRot, focusRot, k);
+            cam.rotation = Quaternion.Slerp(normalRot, fRot, k);
+            Cam.fieldOfView = Mathf.Lerp(NormalFov, FocusFov, k);
         }
 
         /// <summary>在平台局部坐标里的位置（算质心用）。</summary>

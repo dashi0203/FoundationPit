@@ -221,7 +221,7 @@ namespace FoundationPit.Game
             var floor = new GameObject("LipFloor").AddComponent<BoxCollider>();
             floor.transform.SetParent(root, false);
             floor.center = new Vector3(0f, -0.05f, WorldLayout.LandingLip * 0.5f - 0.05f);
-            floor.size = new Vector3(3.9f, 0.1f, WorldLayout.LandingLip + 0.1f);
+            floor.size = new Vector3(l.Id == "b2" || l.Depth < 0.1f ? 3.9f : 3.0f, 0.1f, WorldLayout.LandingLip + 0.1f); // 模型的走面宽 3 m；B2 / 顶站是代码拼的 4 m 宽
             if (l.Depth > 0.1f)
             {
                 // 洞口里一盏灯
