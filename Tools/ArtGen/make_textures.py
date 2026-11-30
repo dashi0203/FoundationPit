@@ -984,6 +984,12 @@ def make_slogans():
     save("tex_slogan_banner", a)
 
 
+def make_recycler():
+    p = os.path.join(HERE, "..", "..", "Art", "Characters", "Recycler", "Recycler_Albedo.png")
+    im = Image.open(p).convert("RGB").resize((256, 256), Image.LANCZOS)
+    save("tex_recycler", A(im), bits=6, dither=0.3)
+
+
 GROUPS = {
     "tileables": make_tileables,
     "console": make_console,
@@ -991,6 +997,7 @@ GROUPS = {
     "props": make_props_atlas,
     "truck": make_truck,
     "slogans": make_slogans,
+    "recycler": make_recycler,
 }
 
 if __name__ == "__main__":

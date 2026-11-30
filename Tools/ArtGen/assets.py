@@ -4,7 +4,6 @@ import assets_core  # noqa: F401  platform / landing / headframe / winch_house
 import assets_cargo  # noqa: F401
 import assets_town  # noqa: F401
 import assets_under  # noqa: F401
-import assets_misc  # noqa: F401
 
 
 def build(asset_id):

@@ -51,6 +51,8 @@ TEX = {
     "tex_truck": (256, 256, None),
     "tex_slogan_board": (256, 86, None),     # 12 x 4 m 的牌面（3:1）
     "tex_slogan_banner": (256, 64, None),
+    # ---- 人物 ----
+    "tex_recycler": (256, 256, None),       # 回收者：Art/Characters/Recycler/Recycler_Albedo.png 缩到 256
 }
 
 # 图集里的区域：像素矩形 (x, y, w, h)，原点在图片左上角。
@@ -137,7 +139,7 @@ def sub_uv(rect, fx0, fy0, fx1, fy1):
 SOURCES = {
     "tex_rock": ["cliff_side"],
     "tex_rock_dark": ["dark_rock"],
-    "tex_concrete_wall": ["concrete_wall_008"],
+    "tex_concrete_wall": ["concrete_slab_wall", "dirty_concrete"],
     "tex_snow": ["snow_02"],
     "tex_frozen_soil": ["brown_mud_02", "snow_03"],
     "tex_console_paint": ["green_metal_rust"],
@@ -145,10 +147,10 @@ SOURCES = {
     "tex_steel_rust": ["rust_coarse_01"],
     "tex_paint_yellow": ["rusty_metal_03"],
     "tex_checker_plate": ["metal_plate"],
-    "tex_platform_deck": ["metal_plate"],
+    "tex_platform_deck": ["metal_plate", "rusty_metal_03"],
     "tex_concrete_old": ["dirty_concrete"],
     "tex_brick": ["factory_brick"],
-    "tex_corrugated_rust": ["rusty_corrugated_iron"],
+    "tex_corrugated_rust": ["rusty_corrugated_iron", "corrugated_iron_02"],
     "tex_roof_tin": ["corrugated_iron_02"],
     "tex_wood_planks": ["weathered_planks"],
     "tex_wood_old": ["old_planks_02"],
@@ -158,7 +160,8 @@ SOURCES = {
     "tex_paint_green": ["green_metal_rust"],
     "tex_paint_blue": ["blue_metal_plate"],
     "tex_facade_panel": ["concrete_panels", "dirty_concrete"],
-    "tex_atlas_building": ["weathered_planks", "rusty_metal_04", "old_planks_02"],
-    "tex_atlas_props": ["rust_coarse_01"],
-    "tex_slogan_board": ["rusty_metal_04"],
+    "tex_atlas_building": ["grey_plaster", "weathered_planks", "rusty_metal_04", "old_planks_02"],
+    "tex_atlas_props": ["rust_coarse_01", "blue_metal_plate", "weathered_planks"],
+    "tex_truck": ["metal_plate"],
+    "tex_slogan_board": ["rusty_metal_04", "rust_coarse_01"],
 }

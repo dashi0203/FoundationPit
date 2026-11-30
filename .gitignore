@@ -18,3 +18,5 @@ Tools/UnityCompileCheck/.cache/
 # 根目录的 Unity 生成的工程文件
 /*.csproj
 /*.sln
+__pycache__/
+*.pyc
