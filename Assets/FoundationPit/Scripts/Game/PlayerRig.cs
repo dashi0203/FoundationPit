@@ -21,6 +21,8 @@ namespace FoundationPit.Game
         public Camera Cam { get; private set; }
         public Light HeadLamp { get; private set; }
         public bool ControlEnabled = true;
+        /// <summary>正在拖控制台的控件：视角和走路冻结，鼠标的移动交给控件。</summary>
+        public bool LookLocked;
         public float SpeedFactor = 1f;     // 搬东西时 < 1
         public float walkSpeed = 1.7f;
         public float runSpeed = 3.0f;
@@ -143,7 +145,7 @@ namespace FoundationPit.Game
             }
 
             // 2. 转头
-            if (ControlEnabled && !focusing)
+            if (ControlEnabled && !focusing && !LookLocked)
             {
                 var look = GameInput.LookDegrees;
                 yaw += look.x;
@@ -161,7 +163,7 @@ namespace FoundationPit.Game
 
             // 4. 走
             var move = Vector3.zero;
-            if (ControlEnabled && !focusing)
+            if (ControlEnabled && !focusing && !LookLocked)
             {
                 var input = GameInput.Move;
                 var fwd = Quaternion.Euler(0f, yaw, 0f);

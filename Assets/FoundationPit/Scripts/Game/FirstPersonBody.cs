@@ -87,6 +87,20 @@ namespace FoundationPit.Game
 
         Vector3 RestDir(string from, string to) => (pivot[to] - pivot[from]).normalized;
 
+        /// <summary>
+        /// 这只手能不能够着 p：从肩膀量，不超过臂长的 97%（不拉长手臂），而且在身体前面。
+        /// 身体模型没加载到时，按镜头前 0.95 m 以内算。
+        /// </summary>
+        public bool CanReach(bool left, Vector3 p, Vector3 cameraPos)
+        {
+            if (!Valid) return Vector3.Distance(cameraPos, p) < 0.95f;
+            string side = left ? "L" : "R";
+            float len = RestLen("UpperArm." + side, "ForeArm." + side) + RestLen("ForeArm." + side, "Hand." + side);
+            var s = parts["UpperArm." + side].position;
+            var fwd = Root.forward;
+            return Vector3.Distance(s, p) <= len * 0.97f && Vector3.Dot(p - s, fwd) > 0.05f;
+        }
+
         float RestLen(string from, string to) => Vector3.Distance(pivot[to], pivot[from]);
 
         /// <summary>每帧：跟着玩家走，摆腿，手臂 IK。</summary>

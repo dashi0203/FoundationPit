@@ -23,6 +23,8 @@ namespace FoundationPit.Game
         Interactor interactor;
         Atmosphere atmo;
         FirstPersonBody body;
+        ConsoleView.Control handControl;
+        float handWeight;
         readonly Backpack backpack = new Backpack();
         readonly ManualReader reader = new ManualReader();
         readonly DevMenu devMenu = new DevMenu();
@@ -83,6 +85,9 @@ namespace FoundationPit.Game
             Picking.Ignore.Add(body.Root);
             player.ControlEnabled = false;
             interactor = new Interactor(player, cargoSys, hoistView, cargo, world, audio) { Message = hud.Push };
+            interactor.CanReach = (left, p) => body.CanReach(left, p, player.Cam.transform.position);
+            interactor.HandReady = () => handWeight > 0.85f;
+            interactor.StopLatched = () => hoist.StopLatched || hoist.Tripped;
             atmo = new Atmosphere(transform, env, hoist, cargo, hoistView, audio, world);
             audio.Motor.transform.SetParent(hoistView.Platform, false);
             audio.Scrape.transform.SetParent(hoistView.Platform, false);
@@ -116,7 +121,7 @@ namespace FoundationPit.Game
                     player.ControlEnabled = true;
                     cargoSys.Unfreeze();
                     hud.Push(Loc.T("21:00. The gas is sinking. The platform waits at the north rim of the pit."));
-                    hud.Push(Loc.T("Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down."));
+                    hud.Push(Loc.T("Walk onto the platform and up to the console. Aim at a control and hold LMB: power on, set the red clip, push the lever down."));
                     hud.Push(Loc.T("Tab opens your backpack. The platform manual is inside."));
                 }
                 atmo.Update(dt, time, player.Cam, player, vitals);
@@ -182,6 +187,7 @@ namespace FoundationPit.Game
             // ---- 人 ----
             player.SpeedFactor = cargoSys.UpdateCarry(player);
             player.ControlEnabled = !UiOpen && !paused;
+            player.LookLocked = hoistView.Console.Active != ConsoleView.Control.None; // 拖控件时视角冻结
             player.Tick(dt);
             if (player.LastFallDistance > 3.5f)
             {
@@ -220,22 +226,18 @@ namespace FoundationPit.Game
         {
             var hands = new FirstPersonBody.HandTargets();
             var con = hoistView.Console;
-            if (player.Focusing)
+            // 操作控制台：按下左键手才伸过去（约 0.2 s），松开收回；拍 STOP、滚轮微调是伸过去点一下
+            var want = con.Active != ConsoleView.Control.None ? con.Active
+                : (Time.time - con.TapTime < 0.45f ? con.TapControl : ConsoleView.Control.None);
+            if (want != ConsoleView.Control.None) handControl = want;
+            handWeight = Mathf.MoveTowards(handWeight, want != ConsoleView.Control.None ? 1f : 0f, dt / 0.2f);
+            if (handWeight > 0.001f && handControl != ConsoleView.Control.None && con.Grip(handControl, out var grip, out bool leftHand))
             {
-                hands.HasLeft = hands.HasRight = true;
-                hands.Weight = 1f;
-                hands.Left = con.RestHand(true);
-                hands.Right = con.RestHand(false);
-                // 操作控制台：手背朝上（手心朝下、略朝前）
+                hands.Weight = handWeight * handWeight * (3f - 2f * handWeight);
                 hands.HasPalm = true;
-                hands.PalmLeft = hands.PalmRight = (Vector3.down * 0.9f + hoistView.Platform.TransformDirection(Vector3.back) * 0.1f).normalized;
-                var c = con.Active != ConsoleView.Control.None ? con.Active : con.Hover;
-                if (c != ConsoleView.Control.None && con.Grip(c, out var grip, out bool left))
-                {
-                    float w = con.Active != ConsoleView.Control.None ? 1f : 0.55f; // 悬停时手先伸过去一半
-                    if (left) hands.Left = Vector3.Lerp(hands.Left, grip, w);
-                    else hands.Right = Vector3.Lerp(hands.Right, grip, w);
-                }
+                hands.PalmLeft = hands.PalmRight = (Vector3.down * 0.9f + hoistView.Platform.TransformDirection(Vector3.back) * 0.1f).normalized; // 手背朝上
+                if (leftHand) { hands.HasLeft = true; hands.Left = grip; }
+                else { hands.HasRight = true; hands.Right = grip; }
             }
             else if (cargoSys.Carried != null)
             {
@@ -265,9 +267,7 @@ namespace FoundationPit.Game
                     hands.PalmLeft = hands.PalmRight = Vector3.down; // 抓住上沿
                 }
             }
-            // 控制台前：身体往后 0.22 m、上身前倾 20°（闸刀、手柄、STOP 都够得到），只画手臂。数值在 Blender 里用同样的 IK 模拟过
-            body.ShowTorso(!player.Focusing);
-            body.Update(dt, player, player.Focusing ? 0.22f : 0.2f, player.CrouchAmount, player.Focusing ? 20f : 0f, hands);
+            body.Update(dt, player, 0.2f, player.CrouchAmount, 0f, hands);
         }
 
         /// <summary>背包里每件东西右下角的数字。</summary>

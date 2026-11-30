@@ -251,17 +251,30 @@ namespace FoundationPit.Game
 
         public Control Pick(Collider c) => c != null && controls.TryGetValue(c, out var id) ? id : Control.None;
 
-        /// <summary>特写模式下每帧：鼠标拖控件。</summary>
-        public void Interact(Camera cam, float dt)
-        {
-            var ray = cam.ScreenPointToRay(GameInput.MousePosition);
-            Hover = Control.None;
-            if (Picking.Cast(ray, 1.5f, out var hit, QueryTriggerInteraction.Collide)) Hover = Pick(hit.collider);
+        /// <summary>刚拍过 STOP 这类"点一下"的控件：手伸过去按一下再收回（GameRoot 按它摆手）。</summary>
+        public Control TapControl { get; private set; }
+        public float TapTime { get; private set; } = -10f;
+        /// <summary>拖控件时的虚拟指针（屏幕坐标），从准星出发，跟着鼠标移动。</summary>
+        public Vector2 VirtualCursor { get; private set; }
 
-            if (GameInput.PrimaryDown && Hover != Control.None)
+        public void ClearHover()
+        {
+            if (Active == Control.None) Hover = Control.None;
+        }
+
+        /// <summary>
+        /// 直接对着机器操作（没有特写镜头）：准星对着控件 aimed；canReach = 这只手够得着；handReady = 手已经伸到了。
+        /// 按下左键开始操作（手开始伸过去），手到了以后鼠标的移动才拖动控件；松开结束。拖的时候视角冻结（GameRoot 管）。
+        /// </summary>
+        public void Interact(Camera cam, float dt, Collider aimed, bool canReach, bool handReady)
+        {
+            if (Active == Control.None) Hover = aimed != null ? Pick(aimed) : Control.None;
+
+            if (GameInput.PrimaryDown && Active == Control.None && Hover != Control.None && canReach)
             {
                 Active = Hover;
                 dragAccum = 0f;
+                VirtualCursor = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
                 switch (Active)
                 {
                     case Control.Stop:
@@ -269,10 +282,12 @@ namespace FoundationPit.Game
                         else if (hoist.TwistStop()) stopTwist = 1f;
                         else audio.Play("click", Root.position);
                         audio.Play("clunk", Root.position);
+                        TapControl = Control.Stop;
+                        TapTime = Time.time;
                         Active = Control.None;
                         break;
                     case Control.Wheel:
-                        wheelLastScreenAngle = ScreenAngle(cam, wheel.position);
+                        wheelLastScreenAngle = ScreenAngle(cam, wheel.position, VirtualCursor);
                         break;
                     case Control.Lever:
                         leverDragAngle = hoist.Gear * LeverDegPerGear;
@@ -282,6 +297,8 @@ namespace FoundationPit.Game
             if (Active != Control.None && GameInput.PrimaryHeld)
             {
                 var md = GameInput.MouseDelta;
+                VirtualCursor = new Vector2(Mathf.Clamp(VirtualCursor.x + md.x, 0f, Screen.width), Mathf.Clamp(VirtualCursor.y + md.y, 0f, Screen.height));
+                if (!handReady) md = Vector2.zero; // 手还没握上去：先不动
                 switch (Active)
                 {
                     case Control.Knife:
@@ -295,15 +312,18 @@ namespace FoundationPit.Game
                         if (g != hoist.Gear) { hoist.SetGear(g); audio.Play("notch", Root.position); }
                         break;
                     case Control.Wheel:
-                        float a = ScreenAngle(cam, wheel.position);
+                        float a = ScreenAngle(cam, wheel.position, VirtualCursor);
                         float d = Mathf.DeltaAngle(wheelLastScreenAngle, a);
                         wheelLastScreenAngle = a;
+                        if (!handReady) break;
                         dragAccum += -d; // 屏幕上顺时针 = 角度变小
                         while (dragAccum >= WheelDegPerClick) { dragAccum -= WheelDegPerClick; Click(+1); }
                         while (dragAccum <= -WheelDegPerClick) { dragAccum += WheelDegPerClick; Click(-1); }
                         break;
                     case Control.UpClip:
                     case Control.DownClip:
+                        if (!handReady) break;
+                        var ray = cam.ScreenPointToRay(VirtualCursor);
                         var plane = new Plane(Root.TransformDirection(Vector3.forward), Root.TransformPoint(new Vector3(ColumnX, 1f, -1.085f)));
                         if (plane.Raycast(ray, out float enter))
                         {
@@ -318,9 +338,9 @@ namespace FoundationPit.Game
             }
             if (GameInput.PrimaryUp || !GameInput.PrimaryHeld) Active = Control.None;
 
-            // 滚轮：精细调
+            // 滚轮：精细调（够得着才行；手轻点一下）
             int sc = GameInput.ScrollSteps;
-            if (sc != 0)
+            if (sc != 0 && canReach && Active == Control.None)
             {
                 switch (Hover)
                 {
@@ -329,6 +349,7 @@ namespace FoundationPit.Game
                     case Control.UpClip: hoist.SetUpClip(hoist.UpClipDepth - sc * 0.5f); audio.Play("tick", Root.position); break;
                     case Control.DownClip: hoist.SetDownClip(hoist.DownClipDepth - sc * 0.5f); audio.Play("tick", Root.position); break;
                 }
+                if (Hover != Control.None && Hover != Control.Stop) { TapControl = Hover; TapTime = Time.time; }
             }
         }
 
@@ -339,10 +360,9 @@ namespace FoundationPit.Game
             audio.Play("ratchet", Root.position);
         }
 
-        static float ScreenAngle(Camera cam, Vector3 world)
+        static float ScreenAngle(Camera cam, Vector3 world, Vector2 m)
         {
             var c = cam.WorldToScreenPoint(world);
-            var m = GameInput.MousePosition;
             return Mathf.Atan2(m.y - c.y, m.x - c.x) * Mathf.Rad2Deg;
         }
 

@@ -93,7 +93,7 @@ namespace FoundationPit.Game
             }
 
             // 准星
-            if (!inter.InConsole)
+            if (console.Active == ConsoleView.Control.None)
             {
                 // 准星：对着能交互的东西时变大、变黄
                 bool hot = inter.Prompt != null;
@@ -107,19 +107,16 @@ namespace FoundationPit.Game
             float y = h - 110;
             if (inter.Target != null) Label(new Rect(w / 2 - 400, y, 800, 24), inter.Target, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
             if (inter.Prompt != null) Label(new Rect(w / 2 - 400, y + 24, 800, 44), inter.Prompt, new GUIStyle(small) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold });
-            if (inter.InConsole)
+            // 拖手轮 / 限位夹时：虚拟指针（从准星出发跟着鼠标走）
+            if (console.Active == ConsoleView.Control.Wheel || console.Active == ConsoleView.Control.UpClip || console.Active == ConsoleView.Control.DownClip)
             {
-                string hover = console.Hover switch
-                {
-                    ConsoleView.Control.Knife => Loc.T("Main power switch — drag up / down"),
-                    ConsoleView.Control.Lever => Loc.T("Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch"),
-                    ConsoleView.Control.Wheel => Loc.T("Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click"),
-                    ConsoleView.Control.Stop => hoist.StopLatched || hoist.Tripped ? Loc.T("STOP — click to twist and reset") : Loc.T("STOP — emergency brake"),
-                    ConsoleView.Control.UpClip => Loc.T("Up-travel limit clip — drag along the column, scroll = 0.5 m"),
-                    ConsoleView.Control.DownClip => Loc.T("Down-travel limit clip — drag along the column, scroll = 0.5 m"),
-                    _ => Loc.T("E / Esc  step back from the console · hold RMB to look around"),
-                };
-                Label(new Rect(w / 2 - 450, h - 64, 900, 40), hover, new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
+                var vc = console.VirtualCursor;
+                float sc = Screen.height > 0 ? h / Screen.height : 1f;
+                var p = new Vector2(vc.x * sc, h - vc.y * sc);
+                GUI.color = new Color(1f, 0.85f, 0.3f, 0.9f);
+                GUI.DrawTexture(new Rect(p.x - 5, p.y - 1, 10, 2), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(p.x - 1, p.y - 5, 2, 10), Texture2D.whiteTexture);
+                GUI.color = Color.white;
             }
 
             // 消息
@@ -141,14 +138,14 @@ namespace FoundationPit.Game
                     "THE FOUNDATION PIT — prototype", "",
                     "WASD walk · Shift run · Ctrl crouch · Space jump",
                     "LMB pick up / place · R rotate · RMB drop",
-                    "F strap cargo on the platform · E gate / console",
+                    "F strap cargo on the platform · E gate",
                     "Tab backpack (the platform manual is inside)",
                     "L head lamp · hold T fast-forward time",
                     "F1 this help · F2 developer menu · F3 debug · F4 PSX on/off", "",
                     "The gas sinks at night and rises by day.",
                     "Ration station (coupons) is east of the pit.",
                     "The buyer's truck comes every third day (cash).",
-                    "Console: power on, set the red clip to where you want to stop, push the lever down.",
+                    "Console: aim at a control and hold LMB — your hand reaches out. Power on, set the red clip, push the lever down.",
                 };
                 var sb = new System.Text.StringBuilder();
                 foreach (var l in lines) sb.Append(l.Length == 0 ? "" : Loc.T(l)).Append('\n');

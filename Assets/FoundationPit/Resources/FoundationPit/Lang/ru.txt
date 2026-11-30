@@ -22,7 +22,7 @@ damaged {0}%	повреждено на {0}%
 {0} slid out of the gate and fell	{0}: выскользнуло через дверь и упало
 Digging the pit… {0}%	Роем котлован… {0}%
 21:00. The gas is sinking. The platform waits at the north rim of the pit.	21:00. Газ опускается. Клеть ждёт у северного края котлована.
-Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down.	Зайдите на клеть, нажмите E у пульта. Включите питание, поставьте красный зажим, толкните рукоять вниз.
+Walk onto the platform and up to the console. Aim at a control and hold LMB: power on, set the red clip, push the lever down.	Зайдите на клеть и подойдите к пульту. Наведитесь на орган управления и удерживайте ЛКМ: включите питание, поставьте красный зажим, толкните рукоять вниз.
 Tab opens your backpack. The platform manual is inside.	Tab — рюкзак. Внутри руководство по клети.
 End-stop! The safety brake slammed on.	Концевой выключатель! Сработал предохранительный тормоз.
 Winch {0} overheated and tripped. Let it cool, then twist STOP to reset.	Лебёдка {0} перегрелась и отключилась. Дайте остыть, затем поверните СТОП для сброса.
@@ -39,25 +39,29 @@ Gas reported at about {0} m	Газ примерно на {0} м
 Coupons {0}    Cash ${1}	Талоны {0}    Наличные ${1}
 filter	фильтр
 body	здоровье
-Main power switch — drag up / down	Рубильник питания — тяните вверх / вниз
-Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch	Командоаппарат — тяните вверх / вниз (3 вверх, 3 вниз, середина = тормоз). Колесо — одна позиция
-Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click	Маховик точной подачи — крутите, по часовой = вверх, щелчок = 0,5 м (рукоять на 0). Колесо — один щелчок
-STOP — click to twist and reset	СТОП — щёлкните, чтобы повернуть и сбросить
-STOP — emergency brake	СТОП — аварийный тормоз
-Up-travel limit clip — drag along the column, scroll = 0.5 m	Ограничитель подъёма — тяните вдоль колонки, колесо = 0,5 м
-Down-travel limit clip — drag along the column, scroll = 0.5 m	Ограничитель спуска — тяните вдоль колонки, колесо = 0,5 м
-E / Esc  step back from the console · hold RMB to look around	E / Esc — отойти от пульта · удерживайте ПКМ, чтобы осмотреться
 THE FOUNDATION PIT — prototype	КОТЛОВАН — прототип
 WASD walk · Shift run · Ctrl crouch · Space jump	WASD — идти · Shift — бег · Ctrl — присесть · Пробел — прыжок
 LMB pick up / place · R rotate · RMB drop	ЛКМ — взять / положить · R — повернуть · ПКМ — бросить
-F strap cargo on the platform · E gate / console	F — закрепить груз на клети · E — дверь / пульт
+F strap cargo on the platform · E gate	F — закрепить груз на клети · E — дверь
 Tab backpack (the platform manual is inside)	Tab — рюкзак (внутри руководство по клети)
 L head lamp · hold T fast-forward time	L — налобный фонарь · удерживайте T — перемотка времени
 F1 this help · F2 developer menu · F3 debug · F4 PSX on/off	F1 — справка · F2 — меню разработчика · F3 — отладка · F4 — PSX вкл./выкл.
 The gas sinks at night and rises by day.	Ночью газ опускается, днём поднимается.
 Ration station (coupons) is east of the pit.	Пункт выдачи (талоны) — к востоку от котлована.
 The buyer's truck comes every third day (cash).	Скупщик приезжает каждый третий день (наличные).
-Console: power on, set the red clip to where you want to stop, push the lever down.	Пульт: включите питание, поставьте красный зажим на нужную глубину, толкните рукоять вниз.
+Console: aim at a control and hold LMB — your hand reaches out. Power on, set the red clip, push the lever down.	Пульт: наведитесь на орган управления и удерживайте ЛКМ — рука потянется к нему. Включите питание, поставьте красный зажим, толкните рукоять вниз.
+Main power switch	Рубильник питания
+Master lever	Командоаппарат
+Fine wheel	Маховик точной подачи
+STOP	СТОП
+Up-travel limit clip	Ограничитель подъёма
+Down-travel limit clip	Ограничитель спуска
+Hold LMB and drag up / down	Удерживайте ЛКМ и тяните вверх / вниз
+Hold LMB and drag up / down (3 up, 3 down, centre = brake) · scroll = one notch	Удерживайте ЛКМ и тяните вверх / вниз (3 вверх, 3 вниз, середина = тормоз) · колесо — одна позиция
+Hold LMB and drag round, clockwise = up, one click = 0.5 m (lever at 0) · scroll = one click	Удерживайте ЛКМ и крутите, по часовой = вверх, щелчок = 0,5 м (рукоять на 0) · колесо — один щелчок
+LMB  twist out to reset	ЛКМ — повернуть и сбросить
+LMB  emergency brake	ЛКМ — аварийный тормоз
+Hold LMB and drag along the column · scroll = 0.5 m	Удерживайте ЛКМ и тяните вдоль колонки · колесо = 0,5 м
 Carrying {0}	Несёте: {0}
 Dragging {0}	Тащите: {0}
 LMB  place on the platform grid    R  rotate	ЛКМ — поставить на сетку клети    R — повернуть
@@ -77,7 +81,8 @@ Platform gate	Дверь клети
 E  close the gate	E — закрыть дверь
 E  open the gate	E — открыть дверь
 Hoist control console	Пульт управления подъёмом
-E  use the console	E — встать за пульт
+Aim at a control to work it	Наведитесь на орган управления, чтобы работать с ним
+Step closer — your hand can't reach it from here	Подойдите ближе — отсюда рука не достаёт
 Sealed blast door	Запертая гермодверь
 It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.	Не поддаётся. Из-под уплотнителя тянет тёплым воздухом. Где-то за ней играет радио.
 Sold {0} for ${1}	{0}: продано за ${1}
@@ -93,3 +98,16 @@ front-left (1)	передний левый (1)
 front-right (2)	передний правый (2)
 rear-right (3)	задний правый (3)
 rear-left (4)	задний левый (4)
+# 代码里已经不用的（保留备查）
+#Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down.	Зайдите на клеть, нажмите E у пульта. Включите питание, поставьте красный зажим, толкните рукоять вниз.
+#Main power switch — drag up / down	Рубильник питания — тяните вверх / вниз
+#Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch	Командоаппарат — тяните вверх / вниз (3 вверх, 3 вниз, середина = тормоз). Колесо — одна позиция
+#Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click	Маховик точной подачи — крутите, по часовой = вверх, щелчок = 0,5 м (рукоять на 0). Колесо — один щелчок
+#STOP — click to twist and reset	СТОП — щёлкните, чтобы повернуть и сбросить
+#STOP — emergency brake	СТОП — аварийный тормоз
+#Up-travel limit clip — drag along the column, scroll = 0.5 m	Ограничитель подъёма — тяните вдоль колонки, колесо = 0,5 м
+#Down-travel limit clip — drag along the column, scroll = 0.5 m	Ограничитель спуска — тяните вдоль колонки, колесо = 0,5 м
+#E / Esc  step back from the console · hold RMB to look around	E / Esc — отойти от пульта · удерживайте ПКМ, чтобы осмотреться
+#F strap cargo on the platform · E gate / console	F — закрепить груз на клети · E — дверь / пульт
+#Console: power on, set the red clip to where you want to stop, push the lever down.	Пульт: включите питание, поставьте красный зажим на нужную глубину, толкните рукоять вниз.
+#E  use the console	E — встать за пульт

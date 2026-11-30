@@ -13,7 +13,7 @@ No. 1 front-left　　No. 2 front-right　(gate side)
 The four dials on the console are laid out the same way.
 ---
 # 1. The five controls
-Press E at the console to step up to it. Hold RMB to look around. E / Esc to step back.
+Stand at the console and aim at a control. If your hand can reach it, hold LMB: your hand reaches out, then drag. Let go and the hand comes back. Too far away → step closer. (E works the gate only.)
 
 **① Main power switch** (bottom left)　Drag up = on, drag down = off. Without power nothing moves.
 

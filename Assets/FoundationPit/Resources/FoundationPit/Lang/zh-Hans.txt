@@ -22,7 +22,7 @@ damaged {0}%	损坏 {0}%
 {0} slid out of the gate and fell	{0}从门洞滑出去，掉下去了
 Digging the pit… {0}%	正在挖坑……{0}%
 21:00. The gas is sinking. The platform waits at the north rim of the pit.	21:00。毒气正在下沉。平台停在坑口北边。
-Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down.	走上平台，对着控制台按 E。合闸，设好红色夹子，把手柄往下推。
+Walk onto the platform and up to the console. Aim at a control and hold LMB: power on, set the red clip, push the lever down.	走上平台，走到控制台前。准星对准控件，按住左键：合闸，设好红色夹子，把手柄往下推。
 Tab opens your backpack. The platform manual is inside.	按 Tab 打开背包，平台操作手册在里面。
 End-stop! The safety brake slammed on.	撞上终端限位！安全制动猛地抱死。
 Winch {0} overheated and tripped. Let it cool, then twist STOP to reset.	{0}的稳车过热跳闸了。等它凉下来，再拧 STOP 复位。
@@ -39,25 +39,29 @@ Gas reported at about {0} m	毒气大约在 {0} m
 Coupons {0}    Cash ${1}	配给券 {0}    现金 ${1}
 filter	滤毒罐
 body	身体
-Main power switch — drag up / down	电源闸刀——上下拖
-Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch	主令手柄——上下拖（上 3 挡、下 3 挡，中间 = 抱闸）。滚轮一格一挡
-Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click	微调手轮——绕圈拖，顺时针 = 往上，一格 = 0.5 m（手柄要在 0 挡）。滚轮一格一下
-STOP — click to twist and reset	STOP——点一下拧开复位
-STOP — emergency brake	STOP——安全制动
-Up-travel limit clip — drag along the column, scroll = 0.5 m	上行限位夹——沿立柱拖，滚轮 0.5 m 一格
-Down-travel limit clip — drag along the column, scroll = 0.5 m	下行限位夹——沿立柱拖，滚轮 0.5 m 一格
-E / Esc  step back from the console · hold RMB to look around	E / Esc 离开控制台 · 按住右键转头看
 THE FOUNDATION PIT — prototype	基坑——原型
 WASD walk · Shift run · Ctrl crouch · Space jump	WASD 走 · Shift 跑 · Ctrl 蹲 · 空格 跳
 LMB pick up / place · R rotate · RMB drop	左键 拿起 / 放下 · R 旋转 · 右键 扔下
-F strap cargo on the platform · E gate / console	F 给平台上的货绑带 · E 护栏门 / 控制台
+F strap cargo on the platform · E gate	F 给平台上的货绑带 · E 护栏门
 Tab backpack (the platform manual is inside)	Tab 背包（平台操作手册在里面）
 L head lamp · hold T fast-forward time	L 头灯 · 按住 T 快进时间
 F1 this help · F2 developer menu · F3 debug · F4 PSX on/off	F1 本说明 · F2 开发者菜单 · F3 调试 · F4 PSX 开关
 The gas sinks at night and rises by day.	毒气夜里下沉，白天上涨。
 Ration station (coupons) is east of the pit.	配给站（配给券）在坑的东边。
 The buyer's truck comes every third day (cash).	收购车每三天来一次（现金）。
-Console: power on, set the red clip to where you want to stop, push the lever down.	控制台：合闸，把红色夹子设到要停的深度，把手柄往下推。
+Console: aim at a control and hold LMB — your hand reaches out. Power on, set the red clip, push the lever down.	控制台：准星对准控件，按住左键，手就会伸过去。合闸，设好红色夹子，把手柄往下推。
+Main power switch	电源闸刀
+Master lever	主令手柄
+Fine wheel	微调手轮
+STOP	安全制动 STOP
+Up-travel limit clip	上行限位夹
+Down-travel limit clip	下行限位夹
+Hold LMB and drag up / down	按住左键上下拖
+Hold LMB and drag up / down (3 up, 3 down, centre = brake) · scroll = one notch	按住左键上下拖（上 3 挡、下 3 挡，中间 = 抱闸）· 滚轮一格一挡
+Hold LMB and drag round, clockwise = up, one click = 0.5 m (lever at 0) · scroll = one click	按住左键绕圈拖，顺时针 = 往上，一格 = 0.5 m（手柄要在 0 挡）· 滚轮一格一下
+LMB  twist out to reset	左键 拧开复位
+LMB  emergency brake	左键 紧急制动
+Hold LMB and drag along the column · scroll = 0.5 m	按住左键沿立柱拖 · 滚轮 0.5 m 一格
 Carrying {0}	抱着 {0}
 Dragging {0}	拖着 {0}
 LMB  place on the platform grid    R  rotate	左键 放到平台网格上    R 旋转
@@ -77,7 +81,8 @@ Platform gate	护栏门
 E  close the gate	E 关门
 E  open the gate	E 开门
 Hoist control console	提升机控制台
-E  use the console	E 使用控制台
+Aim at a control to work it	准星对准控件才能操作
+Step closer — your hand can't reach it from here	再走近一点——手够不着
 Sealed blast door	封死的防爆门
 It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.	纹丝不动。门缝里漏出暖风。门后面什么地方，有一台收音机在响。
 Sold {0} for ${1}	{0} 卖了 ${1}
@@ -93,3 +98,16 @@ front-left (1)	左前（1 号）
 front-right (2)	右前（2 号）
 rear-right (3)	右后（3 号）
 rear-left (4)	左后（4 号）
+# 代码里已经不用的（保留备查）
+#Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down.	走上平台，对着控制台按 E。合闸，设好红色夹子，把手柄往下推。
+#Main power switch — drag up / down	电源闸刀——上下拖
+#Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch	主令手柄——上下拖（上 3 挡、下 3 挡，中间 = 抱闸）。滚轮一格一挡
+#Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click	微调手轮——绕圈拖，顺时针 = 往上，一格 = 0.5 m（手柄要在 0 挡）。滚轮一格一下
+#STOP — click to twist and reset	STOP——点一下拧开复位
+#STOP — emergency brake	STOP——安全制动
+#Up-travel limit clip — drag along the column, scroll = 0.5 m	上行限位夹——沿立柱拖，滚轮 0.5 m 一格
+#Down-travel limit clip — drag along the column, scroll = 0.5 m	下行限位夹——沿立柱拖，滚轮 0.5 m 一格
+#E / Esc  step back from the console · hold RMB to look around	E / Esc 离开控制台 · 按住右键转头看
+#F strap cargo on the platform · E gate / console	F 给平台上的货绑带 · E 护栏门 / 控制台
+#Console: power on, set the red clip to where you want to stop, push the lever down.	控制台：合闸，把红色夹子设到要停的深度，把手柄往下推。
+#E  use the console	E 使用控制台

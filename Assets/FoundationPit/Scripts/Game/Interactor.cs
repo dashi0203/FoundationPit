@@ -38,15 +38,10 @@ namespace FoundationPit.Game
             this.audio = audio;
         }
 
-        public void EnterConsole()
-        {
-            var p = hoistView.Platform;
-            // 先站到控制台正前方的操作位置（面朝控制台），手才够得到控件
-            player.Teleport(p.TransformPoint(ConsoleView.OperatorSpot), 180f);
-            player.Focus(p.TransformPoint(ConsoleView.FocusCam), p.TransformPoint(ConsoleView.FocusLook));
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
+        /// <summary>这只手（left）能不能够着这个点（不拉长手臂）。GameRoot 按第一人称身体的肩膀和臂长设置。</summary>
+        public System.Func<bool, Vector3, bool> CanReach;
+        /// <summary>手已经伸到控件上了（伸手动画走完），这时鼠标才真正拖动控件。</summary>
+        public System.Func<bool> HandReady;
 
         public void ExitConsole()
         {
@@ -55,16 +50,50 @@ namespace FoundationPit.Game
             Cursor.visible = false;
         }
 
+        static string ControlName(ConsoleView.Control c)
+        {
+            switch (c)
+            {
+                case ConsoleView.Control.Knife: return Loc.T("Main power switch");
+                case ConsoleView.Control.Lever: return Loc.T("Master lever");
+                case ConsoleView.Control.Wheel: return Loc.T("Fine wheel");
+                case ConsoleView.Control.Stop: return Loc.T("STOP");
+                case ConsoleView.Control.UpClip: return Loc.T("Up-travel limit clip");
+                case ConsoleView.Control.DownClip: return Loc.T("Down-travel limit clip");
+                default: return null;
+            }
+        }
+
+        string ControlHint(ConsoleView.Control c)
+        {
+            var h = hoistView.Console;
+            switch (c)
+            {
+                case ConsoleView.Control.Knife: return Loc.T("Hold LMB and drag up / down");
+                case ConsoleView.Control.Lever: return Loc.T("Hold LMB and drag up / down (3 up, 3 down, centre = brake) · scroll = one notch");
+                case ConsoleView.Control.Wheel: return Loc.T("Hold LMB and drag round, clockwise = up, one click = 0.5 m (lever at 0) · scroll = one click");
+                case ConsoleView.Control.Stop: return hoistViewStopLatched() ? Loc.T("LMB  twist out to reset") : Loc.T("LMB  emergency brake");
+                case ConsoleView.Control.UpClip:
+                case ConsoleView.Control.DownClip: return Loc.T("Hold LMB and drag along the column · scroll = 0.5 m");
+                default: return null;
+            }
+        }
+
+        public System.Func<bool> StopLatched;
+        bool hoistViewStopLatched() => StopLatched != null && StopLatched();
+
         public void Update(float dt)
         {
             Prompt = null;
             Target = null;
-            if (player.Focusing)
+            var con = hoistView.Console;
+            bool ready = HandReady == null || HandReady();
+            // 正在拖控件：一直拖到松手为止（准星离开控件也不断）
+            if (con.Active != ConsoleView.Control.None)
             {
-                var p = hoistView.Platform;
-                player.UpdateFocus(p.TransformPoint(ConsoleView.FocusCam), p.TransformPoint(ConsoleView.FocusLook), p.up);
-                hoistView.Console.Interact(player.Cam, dt);
-                if (GameInput.InteractDown || (GameInput.EscapeDown && !EscapeUsed)) ExitConsole();
+                con.Interact(player.Cam, dt, null, true, ready);
+                Target = ControlName(con.Active);
+                Prompt = ControlHint(con.Active);
                 return;
             }
 
@@ -133,13 +162,24 @@ namespace FoundationPit.Game
                 }
                 return;
             }
-            if (hit.collider.transform.IsChildOf(hoistView.Console.Root))
+            if (hit.collider.transform.IsChildOf(con.Root))
             {
-                Target = Loc.T("Hoist control console");
-                Prompt = Loc.T("E  use the console");
-                if (GameInput.InteractDown) EnterConsole();
+                // 直接对着机器操作：准星对着控件、手够得着，按住左键手才伸过去
+                var c = con.Pick(hit.collider);
+                if (c == ConsoleView.Control.None)
+                {
+                    con.ClearHover();
+                    Target = Loc.T("Hoist control console");
+                    Prompt = Loc.T("Aim at a control to work it");
+                    return;
+                }
+                bool reach = con.Grip(c, out var grip, out bool left) && (CanReach == null || CanReach(left, grip));
+                con.Interact(player.Cam, dt, hit.collider, reach, ready);
+                Target = ControlName(c);
+                Prompt = reach ? ControlHint(c) : Loc.T("Step closer — your hand can't reach it from here");
                 return;
             }
+            con.ClearHover();
             if (world.CoreDoorPos != Vector3.zero && Vector3.Distance(hit.point, world.CoreDoorPos + Vector3.up * 1.5f) < 2.2f)
             {
                 Target = Loc.T("Sealed blast door");
