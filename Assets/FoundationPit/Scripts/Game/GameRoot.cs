@@ -78,6 +78,9 @@ namespace FoundationPit.Game
             player = PlayerRig.Create(transform, world.StartPoint, 200f);
             player.RideCandidate = hoistView.Platform;
             body = new FirstPersonBody(transform);
+            Picking.Ignore.Clear();
+            Picking.Ignore.Add(player.transform); // 角色碰撞体、相机、头灯
+            Picking.Ignore.Add(body.Root);
             player.ControlEnabled = false;
             interactor = new Interactor(player, cargoSys, hoistView, cargo, world, audio) { Message = hud.Push };
             atmo = new Atmosphere(transform, env, hoist, cargo, hoistView, audio, world);

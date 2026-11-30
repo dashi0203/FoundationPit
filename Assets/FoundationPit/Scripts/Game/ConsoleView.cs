@@ -256,7 +256,7 @@ namespace FoundationPit.Game
         {
             var ray = cam.ScreenPointToRay(GameInput.MousePosition);
             Hover = Control.None;
-            if (Physics.Raycast(ray, out var hit, 1.5f, ~0, QueryTriggerInteraction.Collide)) Hover = Pick(hit.collider);
+            if (Picking.Cast(ray, 1.5f, out var hit, QueryTriggerInteraction.Collide)) Hover = Pick(hit.collider);
 
             if (GameInput.PrimaryDown && Hover != Control.None)
             {

@@ -11,7 +11,7 @@ namespace FoundationPit.Game
     /// </summary>
     public sealed class Interactor
     {
-        public const float Reach = 2.3f;
+        public const float Reach = 2.8f;
 
         readonly PlayerRig player;
         readonly CargoSystem cargo;
@@ -25,6 +25,8 @@ namespace FoundationPit.Game
         public System.Action<string> Message;
         /// <summary>这一帧的 Esc 已经被别的界面用掉了（关菜单），不要再拿来离开控制台。</summary>
         public bool EscapeUsed;
+        /// <summary>F3 调试：准星打中了什么（碰撞体名字、距离）。</summary>
+        public string DebugHit = "-";
 
         public Interactor(PlayerRig player, CargoSystem cargo, HoistView hoistView, PlatformCargo platformCargo, WorldBuilder world, AudioBank audio)
         {
@@ -96,8 +98,17 @@ namespace FoundationPit.Game
             }
             cargo.HideGhost();
 
-            if (!Physics.Raycast(ray, out var hit, Reach, ~0, QueryTriggerInteraction.Ignore)) return;
-            var tag = hit.collider.GetComponentInParent<ItemTag>();
+            bool got = Picking.Cast(ray, Reach, out var hit);
+            var tag = got ? hit.collider.GetComponentInParent<ItemTag>() : null;
+            // 细射线没对准货物：用小球扫一下（擦边、矮的小箱子），而且要比射线打到的东西更近或差不多远
+            if (tag == null && Picking.SweepItem(ray, 0.15f, Reach, out var sh, out var st) && (!got || sh.distance <= hit.distance + 0.3f))
+            {
+                hit = sh;
+                tag = st;
+                got = true;
+            }
+            DebugHit = got ? $"{hit.collider.name} ({(hit.collider.transform.parent != null ? hit.collider.transform.parent.name : "-")})  {hit.distance:F2} m" + (tag != null ? "  [item]" : "") : "-";
+            if (!got) return;
             if (tag != null)
             {
                 var v = tag.View;

@@ -227,7 +227,7 @@ namespace FoundationPit.Game
         {
             var target = new PlaceTarget();
             if (Carried == null) return target;
-            if (!Physics.Raycast(ray, out var hit, reach + 1.2f, ~0, QueryTriggerInteraction.Collide)) { HideGhost(); return target; }
+            if (!Picking.Cast(ray, reach + 1.2f, out var hit, QueryTriggerInteraction.Ignore, Carried.Go.transform)) { HideGhost(); return target; }
             foreach (var z in Zones)
             {
                 if (z.Area.Contains(hit.point) && z.Open())
