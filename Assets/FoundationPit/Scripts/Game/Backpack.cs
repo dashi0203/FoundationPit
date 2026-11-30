@@ -261,6 +261,8 @@ namespace FoundationPit.Game
             page = Mathf.Clamp(page, 0, pages.Count - 1);
         }
 
+        static void Ink(GUIStyle st, Color c) => Hud.Ink(st, c);
+
         static string Bold(string s)
         {
             var sb = new System.Text.StringBuilder();
@@ -294,11 +296,11 @@ namespace FoundationPit.Game
 
             var ink = new Color(0.14f, 0.12f, 0.1f);
             var titleStyle = new GUIStyle(baseStyle) { fontSize = 20, fontStyle = FontStyle.Bold, richText = true };
-            titleStyle.normal.textColor = ink;
+            Ink(titleStyle, ink);
             var bodyStyle = new GUIStyle(baseStyle) { fontSize = 14, wordWrap = true, richText = true };
-            bodyStyle.normal.textColor = ink;
+            Ink(bodyStyle, ink);
             var footStyle = new GUIStyle(baseStyle) { fontSize = 12, alignment = TextAnchor.MiddleCenter };
-            footStyle.normal.textColor = new Color(0.35f, 0.32f, 0.28f);
+            Ink(footStyle, new Color(0.35f, 0.32f, 0.28f));
 
             var (title, body) = pages[page];
             GUI.Label(new Rect(paper.x + 28, paper.y + 16, paper.width - 56, 34), title, titleStyle);

@@ -29,18 +29,28 @@ namespace FoundationPit.Game
         {
             if (small != null) return;
             small = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
-            small.normal.textColor = new Color(0.92f, 0.92f, 0.88f);
+            Ink(small, new Color(0.92f, 0.92f, 0.88f));
             big = new GUIStyle(small) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
             shadow = new GUIStyle(small);
-            shadow.normal.textColor = new Color(0f, 0f, 0f, 0.7f);
+            Ink(shadow, new Color(0f, 0f, 0f, 0.7f));
             box = new GUIStyle(GUI.skin.box) { fontSize = 14, alignment = TextAnchor.UpperLeft, wordWrap = true, padding = new RectOffset(10, 10, 8, 8) };
-            box.normal.textColor = new Color(0.92f, 0.92f, 0.88f);
+            Ink(box, new Color(0.92f, 0.92f, 0.88f));
+        }
+
+        /// <summary>
+        /// 字的颜色要把所有状态都设上：GUI.Label 在鼠标停在它上面时用 hover 状态画（默认皮肤是白字），
+        /// 只设 normal 的话，指针一放到字上字就变白（手册正文就是这样）。
+        /// </summary>
+        public static void Ink(GUIStyle st, Color c)
+        {
+            st.normal.textColor = st.hover.textColor = st.active.textColor = st.focused.textColor = c;
+            st.onNormal.textColor = st.onHover.textColor = st.onActive.textColor = st.onFocused.textColor = c;
         }
 
         void Label(Rect r, string s, GUIStyle st)
         {
             var sh = new GUIStyle(st);
-            sh.normal.textColor = new Color(0, 0, 0, 0.75f);
+            Ink(sh, new Color(0, 0, 0, 0.75f));
             GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), s, sh);
             GUI.Label(r, s, st);
         }
@@ -126,7 +136,7 @@ namespace FoundationPit.Game
                 float age = Time.time - messages[i].Time;
                 if (age > 7f) { messages.RemoveAt(i); continue; }
                 var st = new GUIStyle(small);
-                st.normal.textColor = new Color(1f, 0.93f, 0.75f, Mathf.Clamp01(7f - age));
+                Ink(st, new Color(1f, 0.93f, 0.75f, Mathf.Clamp01(7f - age)));
                 Label(new Rect(16, my, 640, 40), messages[i].Text, st);
                 my += 22;
             }

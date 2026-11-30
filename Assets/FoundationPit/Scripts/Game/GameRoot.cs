@@ -25,6 +25,7 @@ namespace FoundationPit.Game
         FirstPersonBody body;
         ConsoleView.Control handControl;
         float handWeight;
+        float bodyLean; // 伸手够控制台时上身前倾的角度（度）
         readonly Backpack backpack = new Backpack();
         readonly ManualReader reader = new ManualReader();
         readonly DevMenu devMenu = new DevMenu();
@@ -226,6 +227,7 @@ namespace FoundationPit.Game
         {
             var hands = new FirstPersonBody.HandTargets();
             var con = hoistView.Console;
+            float lean = 0f;
             // 操作控制台：按下左键手才伸过去（约 0.2 s），松开收回；拍 STOP、滚轮微调是伸过去点一下
             var want = con.Active != ConsoleView.Control.None ? con.Active
                 : (Time.time - con.TapTime < 0.45f ? con.TapControl : ConsoleView.Control.None);
@@ -236,6 +238,10 @@ namespace FoundationPit.Game
                 hands.Weight = handWeight * handWeight * (3f - 2f * handWeight);
                 hands.HasPalm = true;
                 hands.PalmLeft = hands.PalmRight = (Vector3.down * 0.9f + hoistView.Platform.TransformDirection(Vector3.back) * 0.1f).normalized; // 手背朝上
+                hands.Grip = FirstPersonBody.PalmReach;
+                // 够得远的控件弯腰去够（够不着的话伸手之前就被拦下了，这里兜底按最大前倾）
+                float need = body.RequiredLean(leftHand, grip);
+                lean = (need < 0f ? FirstPersonBody.MaxLean : need) * hands.Weight;
                 if (leftHand) { hands.HasLeft = true; hands.Left = grip; }
                 else { hands.HasRight = true; hands.Right = grip; }
             }
@@ -267,7 +273,8 @@ namespace FoundationPit.Game
                     hands.PalmLeft = hands.PalmRight = Vector3.down; // 抓住上沿
                 }
             }
-            body.Update(dt, player, 0.2f, player.CrouchAmount, 0f, hands);
+            bodyLean = Mathf.MoveTowards(bodyLean, lean, dt * 120f);
+            body.Update(dt, player, 0.2f, player.CrouchAmount, bodyLean, hands);
         }
 
         /// <summary>背包里每件东西右下角的数字。</summary>
