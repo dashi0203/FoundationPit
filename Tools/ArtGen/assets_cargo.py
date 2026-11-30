@@ -173,8 +173,9 @@ def cable_spool():
     ft = 0.035
     for sx in (-1, 1):   # 两块侧板，外侧贴图集里的线盘面
         a = sx * (half - ft); b = sx * half
+        # cyl 从内侧 a 画到外侧 b：外侧端面是 c1（两边都一样），贴线盘面图案
         m.cyl((a, y, 0), (b, y, 0), r, 12, WD, smooth=False, cap_mat=P, cap_rect=R("spool_face"),
-              caps=(sx < 0, sx > 0))
+              caps=(False, True))
         cap_in = [V(a, y + r * math.sin(2 * math.pi * i / 12), r * math.cos(2 * math.pi * i / 12)) for i in range(12)]
         m.face(cap_in, WD, normal=(-sx, 0, 0))
     # 铜缆卷（侧板之间），最外一圈
@@ -202,7 +203,7 @@ def ration_crate():
         for sz in (-1, 1):
             xa, xb = sorted((sx * (w - 0.03), sx * (w + 0.012)))
             za, zb = sorted((sz * (d - 0.03), sz * (d + 0.012)))
-            m.box((xa, 0, za), (xb, h, zb), WD, skip=("ny",))
+            m.box((xa, 0, za), (xb, h + 0.004, zb), WD, skip=("ny",))   # 比箱顶高 4 mm，顶面不和箱顶共面
     for y0 in (0.0, h - 0.05):
         for sz in (-1, 1):
             m.box((-w + 0.03, y0, sz * d - 0.0 - (0.0 if sz > 0 else 0.012)), (w - 0.03, y0 + 0.05, sz * d + (0.012 if sz > 0 else 0.0)), WD, skip=())
@@ -217,8 +218,8 @@ def ration_crate():
     # 两侧绳把手
     for sx in (-1, 1):
         x = sx * (w + 0.015)
-        m.beam((x, 0.2, -0.08), (x + sx * 0.012, 0.16, 0), 0.015, 0.015, "tex_wood_planks")
-        m.beam((x + sx * 0.012, 0.16, 0), (x, 0.2, 0.08), 0.015, 0.015, "tex_wood_planks")
+        m.beam((x, 0.2, -0.08), (x + sx * 0.012, 0.16, 0), 0.015, 0.015, "tex_wood_planks", caps=True)
+        m.beam((x + sx * 0.012, 0.16, 0), (x, 0.2, 0.08), 0.015, 0.015, "tex_wood_planks", caps=True)
     return m
 
 
