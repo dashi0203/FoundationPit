@@ -10,3 +10,4 @@
 - 贴图只用 CC0（Poly Haven）或自己生成的，来源记在 `Docs/ArtCredits.md`。
 - **没有高光**（PSX 着色器 `Resources/FoundationPit/PitPSXLit.shader` 从 fishshop 来，已删高光）。不要加饥饿 / 口渴 / 精神值。
 - 角的编号（全项目统一，和图 2 一致，护栏门一侧为前，玩家面对控制台时的左右）：0 = 1 号缆 左前 (+x, +z)，1 = 2 号 右前 (−x, +z)，2 = 3 号 右后 (−x, −z)，3 = 4 号 左后 (+x, −z)。
+- **每次推送更新后，回复结尾必须附上给 Codex 的同步模板**（`Docs/CodexSync.md`，原样复制，并在模板前注明这次的最新提交号和提交信息）。模板只做 fetch / switch / ff-only merge 和核对，不让 Codex 改任何文件。开发分支是 `claude/clever-mendel-pzrqic`，只允许快进，不 merge、不 force。
