@@ -96,6 +96,7 @@ def main(prev, docs):
         L.append("| [`%s`](%s.png) | %s | %.2f × %.2f × %.2f | %.2f … %.2f | %.2f … %.2f | %.2f … %.2f | %d | %s |" % (
             a, a, sp.get(a, ("", ""))[0], st["size"][0], st["size"][1], st["size"][2],
             mn[0], mx[0], mn[1], mx[1], mn[2], mx[2], st["tris"], "、".join("`%s`" % m for m in st["materials"])))
+    L += keypoint_section(prev)
     notes = os.path.join(HERE, "README_notes.md")
     if os.path.exists(notes):
         L.append("\n" + open(notes, encoding="utf-8").read())

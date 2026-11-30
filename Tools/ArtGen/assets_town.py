@@ -90,7 +90,7 @@ def tbox(m, lo, hi, faces=None, default="paint", skip=()):
     m.box(lo, hi, TR, atlas=atlas, skip=skip)
 
 
-@asset("capital_truck", "2.5 × 7.5 × 3.4；车头 +Z；后门打开；后厢地板 1.2 m，后厢 z ∈ [-3.75, -0.5]", "town")
+@asset("capital_truck", "2.5 × 7.5 × 3.4；车头 +Z；后门打开；后厢地板 1.2 m，后厢 z ∈ [-3.75, -0.5]", "town", view=(0.8, 0.5, -1.0))
 def capital_truck():
     m = Mesh("capital_truck")
     # 底盘大梁
@@ -101,15 +101,16 @@ def capital_truck():
     y0, y1 = 1.2, 3.4
     t = 0.05
     tbox(m, (-1.25, 1.0, z0), (1.25, y0, z1), {"py": "floor", "pz": "black", "nz": "black"}, default="black")
+    # 注意：相邻的盒子不要有重叠的共面面（Unity 里会闪）：侧壁顶到顶板下面，门框、门楣比车厢外皮凸出 1 cm。
     for sx in (-1, 1):   # 侧壁（外：白底彩条；内：胶合板）
         a, b = sorted((sx * 1.25, sx * (1.25 - t)))
-        tbox(m, (a, y0, z0), (b, y1, z1), {"px" if sx > 0 else "nx": "box_side", "nx" if sx > 0 else "px": "box_back_in"}, default="chrome")
-    tbox(m, (-1.25, y1 - t, z0), (1.25, y1, z1), {"ny": "box_back_in", "py": "paint"}, default="chrome")
+        tbox(m, (a, y0, z0 + 0.01), (b, y1 - t, z1), {"px" if sx > 0 else "nx": "box_side", "nx" if sx > 0 else "px": "box_back_in"}, default="chrome")
+    tbox(m, (-1.25, y1 - t, z0 + 0.08), (1.25, y1, z1), {"ny": "box_back_in", "py": "paint"}, default="chrome")
     tbox(m, (-1.25 + t, y0, z1 - t), (1.25 - t, y1 - t, z1), {"nz": "box_back_in", "pz": "box_front"}, default="chrome")
     # 门框（铝）、尾灯、保险杠、车牌
-    tbox(m, (-1.25, y0, z0), (-1.15, y1, z0 + 0.08), default="chrome")
-    tbox(m, (1.15, y0, z0), (1.25, y1, z0 + 0.08), default="chrome")
-    tbox(m, (-1.25, y1 - 0.12, z0), (1.25, y1, z0 + 0.08), default="chrome")
+    tbox(m, (-1.26, y0, z0 - 0.01), (-1.15, y1 - 0.12, z0 + 0.08), default="chrome")
+    tbox(m, (1.15, y0, z0 - 0.01), (1.26, y1 - 0.12, z0 + 0.08), default="chrome")
+    tbox(m, (-1.26, y1 - 0.12, z0 - 0.01), (1.26, y1 + 0.01, z0 + 0.08), default="chrome")
     tbox(m, (-1.2, 0.75, z0 - 0.05), (1.2, 0.95, z0 + 0.1), default="black")
     for sx in (-1, 1):
         m.quad_atlas((sx * 0.95, 0.85, z0 - 0.051), (0, 0, -1), 0.3, 0.14, TR, T("taillight"))
@@ -159,12 +160,14 @@ def capital_truck():
         for sx in (-1, 1):
             xs = [sx * 1.0] if not dual else [sx * 0.82, sx * 1.1]
             for x in xs:
-                a = V(x - 0.14 * sx, 0.5, z); b = V(x + 0.14 * sx, 0.5, z)
+                # 十边形轮胎：平边朝下、正好落地（轮心高 0.5·cos 18° ≈ 0.476）
+                yc = 0.5 * math.cos(math.pi / 10)
+                a = V(x - 0.14 * sx, yc, z); b = V(x + 0.14 * sx, yc, z)
                 m.cyl(a, b, 0.5, 10, TR, caps=(False, True), cap_mat=TR, cap_rect=T("hub" if x == xs[-1] else "tire"), smooth=True, tile=10.0)
                 _remap_last(m, 11, T("black"), skip_last=1)
         tbox(m, (-0.9, 0.42, z - 0.06), (0.9, 0.58, z + 0.06), default="black")   # 轴
     # 挡泥板
-    tbox(m, (-1.25, 1.0, -2.95), (1.25, 1.05, -1.85), default="black")
+    tbox(m, (-1.29, 0.99, -2.95), (1.29, 1.04, -1.85), default="black")
     return m
 
 
@@ -270,7 +273,7 @@ def _flat_uv(m, n, rect):
 def player_house():
     m = Mesh("player_house")
     WD = "tex_wood_planks"
-    X, Z = 2.85, 2.35
+    X, Z = 2.85, 2.25      # 墙体 5.7 × 4.5；加上挑檐 / 台阶 / 柴垛，总尺寸控制在规格 6 × 5 × 4.5 的 10% 以内
     PLH = 0.6
     YE = 2.9
     YR = 4.3
@@ -304,20 +307,20 @@ def player_house():
         m.obox(cc + V(0, -0.69, 0) + nn * 0.05, r, V(0, 1, 0), nn, 0.7, 0.03, 0.06, SN)
     m.quad_atlas((1.05, 1.6, Z - 0.13), (0, 0, 1), 0.9, 2.0, AT, sub_uv(A("door_wood"), 0.05, 0, 0.95, 1))
     # 门廊：台阶 + 雨棚
-    m.box((0.4, 0.0, Z + 0.08), (1.7, 0.4, Z + 0.9), "tex_wood_old", skip=("ny",))
-    m.box((0.45, 0.4, Z + 0.1), (1.65, 0.45, Z + 0.85), SN, skip=("ny",))
-    m.box((0.3, 2.75, Z), (1.8, 2.8, Z + 0.7), "tex_wood_old")
-    m.box((0.33, 2.8, Z + 0.02), (1.77, 2.9, Z + 0.68), SN, skip=("ny",))
+    m.box((0.4, 0.0, Z + 0.08), (1.7, 0.4, Z + 0.6), "tex_wood_old", skip=("ny",))
+    m.box((0.45, 0.4, Z + 0.1), (1.65, 0.45, Z + 0.56), SN, skip=("ny",))
+    m.box((0.3, 2.75, Z), (1.8, 2.8, Z + 0.55), "tex_wood_old")
+    m.box((0.33, 2.8, Z + 0.02), (1.77, 2.9, Z + 0.53), SN, skip=("ny",))
     # 人字屋顶（屋脊沿 x）+ 山墙
-    gable_roof(m, -X - 0.25, X + 0.25, Z, -Z, YE, YR, 0.45, "tex_roof_tin", snow=0.18)
+    gable_roof(m, -X - 0.25, X + 0.25, Z, -Z, YE, YR, 0.3, "tex_roof_tin", snow=0.18)
     for sx in (-1, 1):
         x = sx * X
         m.face([(x, YE, Z), (x, YE, -Z), (x, YR - 0.05, 0)], WD, normal=(sx, 0, 0))
         m.quad_atlas((x + sx * 0.005, 3.5, 0), (sx, 0, 0), 0.4, 0.4, AT, A("vent"))
     # 砖烟囱
-    m.box((-1.6, 3.2, -1.2), (-1.0, 4.9, -0.6), BR, skip=("ny",))
-    m.box((-1.65, 4.9, -1.25), (-0.95, 5.0, -0.55), CO)
-    m.box((-1.62, 5.0, -1.22), (-0.98, 5.06, -0.58), SN, skip=("ny",))
+    m.box((-1.6, 3.2, -1.2), (-1.0, 4.36, -0.6), BR, skip=("ny",))
+    m.box((-1.65, 4.36, -1.25), (-0.95, 4.44, -0.55), CO)
+    m.box((-1.62, 4.44, -1.22), (-0.98, 4.5, -0.58), SN, skip=("ny",))
     # 柴垛（侧墙）
     for i in range(3):
         for j in range(4 - i):
@@ -430,11 +433,12 @@ def bus_stop():
     for k in range(3):
         z = -0.55 + k * 0.12
         m.box((-1.6, 0.42, z), (1.6, 0.46, z + 0.1), WD)
-    # 站牌（棚外 +X 侧的杆子上）
-    m.cyl((2.35, 0.0, 0.55), (2.35, 2.5, 0.55), 0.03, 6, ST)
-    m.box((2.15, 2.0, 0.53), (2.55, 2.3, 0.57), ST)
-    m.quad_atlas((2.35, 2.15, 0.571), (0, 0, 1), 0.4, 0.3, AT, A("sign_bus"))
-    m.quad_atlas((2.35, 2.15, 0.529), (0, 0, -1), 0.4, 0.3, AT, A("sign_bus"))
+    # 站牌：+X 侧墙前端外面的一根杆子（顶到棚顶板下面），牌子双面，整体不超出规格的 4 m 太多
+    px, pz = 2.05, 0.62
+    m.cyl((px, 0.05, pz), (px, 2.3, pz), 0.03, 6, ST, caps=(False, True))
+    m.box((px - 0.18, 1.85, pz - 0.02), (px + 0.18, 2.12, pz + 0.02), ST)
+    m.quad_atlas((px, 1.985, pz + 0.021), (0, 0, 1), 0.36, 0.27, AT, A("sign_bus"))
+    m.quad_atlas((px, 1.985, pz - 0.021), (0, 0, -1), 0.36, 0.27, AT, A("sign_bus"))
     # 地台
     m.box((-2.1, -0.05, -0.85), (2.1, 0.05, 0.8), CO, skip=("ny",))
     return m
