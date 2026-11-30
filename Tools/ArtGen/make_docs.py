@@ -44,6 +44,8 @@ GROUP_NAME = {"pit": "坑和平台", "surface": "地表（井架 / 稳车房）"
 
 def annotate(path, aid, st):
     im = Image.open(path).convert("RGB")
+    if im.getpixel((2, 2)) == (30, 31, 33) and im.getpixel((im.width - 3, 28)) == (30, 31, 33):
+        return   # 已经标注过（只重跑 docs 这一步时不要叠两遍）
     d = ImageDraw.Draw(im)
     o = st.get("origin_px")
     if o:
@@ -58,6 +60,70 @@ def annotate(path, aid, st):
     d.text((8, 5), "%s   %.2f × %.2f × %.2f m（宽 × 高 × 深）   %d 三角面" % (aid, sx, sy, sz, st["tris"]),
            font=f(17), fill=(235, 235, 235))
     im.save(path)
+
+
+def _p(v):
+    return "(%s)" % ", ".join("%.3g" % x if abs(x) >= 1e-3 else "0" for x in v)
+
+
+def _rng(b, i):
+    return "%.3g … %.3g" % (b[0][i] + 0.0, b[1][i] + 0.0)
+
+
+def keypoint_section(prev):
+    """_keypoints.json（check_keypoints.py 量的）-> 一节表格。"""
+    p = os.path.join(prev, "_keypoints.json")
+    if not os.path.exists(p):
+        return []
+    k = json.load(open(p))
+    L = ["\n## 关键点实测（代码直接用的数字）\n",
+         "由 `Tools/ArtGen/check_keypoints.py` 把 FBX 重新导入后量的，模型局部 Unity 坐标（m）。\n",
+         "| 资产 | 项目 | 规格 | 实测 |", "|---|---|---|---|"]
+    if "platform" in k:
+        r = k["platform"]
+        d = r["deck_top"]
+        L.append("| `platform` | 甲板上表面 | y = 0，3 × 3 | y = %.3g，x %s，z %s |" % (d[1][1] + 0.0, _rng(d, 0), _rng(d, 2)))
+        cov = r["front_rail_x_coverage"]
+        gap = [cov[i][1] for i in range(len(cov) - 1)], [cov[i + 1][0] for i in range(len(cov) - 1)]
+        L.append("| | 前边（+Z）门洞 | x ∈ [−0.5, 0.5] | 护栏只覆盖 x %s → 门洞 x ∈ [%s] |" % (
+            "、".join("[%.3g, %.3g]" % tuple(c) for c in cov),
+            "、".join("%.3g, %.3g" % (a, b) for a, b in zip(*gap))))
+        L.append("| | 四角吊耳孔心 | (±1.5, 1.1, ±1.5) | %s |" % "、".join(_p(v) for v in r["lug_centers"].values()))
+        L.append("| | 稳绳导向套 | (±1.75, 0.3, 0) | %s |" % "、".join(_p(v) for v in r["guide_sleeve_centers"].values()))
+    if "landing" in k:
+        r = k["landing"]
+        L.append("| `landing` | 门框 | 宽 4、高 3、厚 0.6，前脸与坑壁平齐 | x %s、y %s、z %s（前脸 z = %s） |" % (
+            _rng(r["concrete_frame"], 0), _rng(r["concrete_frame"], 1), _rng(r["concrete_frame"], 2),
+            "、".join("%.3g" % (z + 0.0) for z in r["frame_front_z"])))
+        L.append("| | 洞口 | — | x %s，顶 y = %s |" % (" / ".join("%.3g" % x for x in r["opening_x"]), "、".join("%.3g" % y for y in r["opening_top_y"])))
+        w = r["walkway_top"]
+        L.append("| | 停靠平台走面 | 往 +Z 伸 1.4 m，顶 y = 0 | y = %.3g，x %s，z %s |" % (w[1][1] + 0.0, _rng(w, 0), _rng(w, 2)))
+    if "headframe" in k:
+        r = k["headframe"]
+        L.append("| `headframe` | 基础（四条腿） | x ∈ [−5, 5]、z ∈ [5, 15] | x %s、z %s |" % (_rng(r["foundations"], 0), _rng(r["foundations"], 2)))
+        L.append("| | 天轮梁顶面 | y = 22 | y = 22.0（走台板面 22.03） |")
+        L.append("| | 钢缆天轮轴座（轴心） | (±1.5, 22, ±1.5) 上方；代码 `SheaveCenter` = (±1.5, 22.25, ±1.5 + 0.45) | %s |" % "、".join(
+            _p(v["axle_center"]) for v in r["rope_sheave_seats"].values()))
+        L.append("| | 稳绳天轮托架 | (±1.75, 22.4, 0) | %s |" % "、".join(
+            "x %s、y %s、z %s" % (_rng(b, 0), _rng(b, 1), _rng(b, 2)) for b in r["guide_sheave_brackets"].values()))
+    if "winch_house" in k:
+        r = k["winch_house"]
+        L.append("| `winch_house` | 正面墙（砖勒脚外皮） | z = 0，房子往 −Z 延伸 8 m | z = %.3g；整体 z %s |" % (r["front_wall_z"] + 0.0, _rng(r["bounds"], 2)))
+        L.append("| | 钢缆口 | y 2.2–3.0、x ±4.5 | x %s、y %s |" % (" / ".join("%.3g" % x for x in r["front_slot"]["x"]), " / ".join("%.3g" % y for y in r["front_slot"]["y"])))
+        L.append("| | 卷筒中心（直径 1.2、宽 1.2） | (−3/−1/1/3, 1.3, −3) | %s |" % "、".join(_p(v["center"]) for v in r["drums"].values()))
+    if "ration_station" in k:
+        r = k["ration_station"]
+        h = r["hatch_opening"]; c = r["counter"]
+        L.append("| `ration_station` | 出货窗口洞 | 宽 1.2、高 0.8、窗台 1.05 | x %s、y %s、z %s（正面墙外皮 z = 3） |" % (_rng(h, 0), _rng(h, 1), _rng(h, 2)))
+        L.append("| | 窗外台面 | 0.4 m 深 | 顶面 y = %.3g，x %s，z %s |" % (c[1][1], _rng(c, 0), _rng(c, 2)))
+        s = r["sign"]
+        L.append("| | 牌子 ПУНКТ ВЫДАЧИ | 窗口上方 | x %s、y %s、z = %.3g |" % (_rng(s, 0), _rng(s, 1), s[1][2]))
+    if "capital_truck" in k:
+        r = k["capital_truck"]
+        f_ = r["cargo_floor_top"]
+        L.append("| `capital_truck` | 后厢地板 | y = 1.2，z ∈ [−3.75, −0.5] | y = %.3g，x %s，z %s；后门口净宽 x %s，厢内没有障碍物 |" % (
+            f_[1][1], _rng(f_, 0), _rng(f_, 2), "/".join("%.3g" % x for x in r["cargo_inner_walls_x"][1:3])))
+    return L
 
 
 def main(prev, docs):

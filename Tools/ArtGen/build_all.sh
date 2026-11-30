@@ -29,6 +29,7 @@ fi
 if [[ "$STEP" == all || "$STEP" == previews ]]; then
   rm -f "$PREV/_stats.json"
   "$BLENDER_PY" "$HERE/render_previews.py" -- "$MODELS" "$TEX" "$PREV"
+  "$BLENDER_PY" "$HERE/check_keypoints.py" -- "$MODELS" "$PREV"
 fi
 if [[ "$STEP" == all || "$STEP" == docs || "$STEP" == previews ]]; then
   "$SYS_PY" -I "$HERE/make_docs.py" "$PREV" "$ROOT/Docs"
