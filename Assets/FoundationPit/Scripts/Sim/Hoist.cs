@@ -324,7 +324,7 @@ namespace FoundationPit.Sim
             // 风层：两个方向的低频扰动
             float nx = (float)(Math.Sin(t * 1.3) * 0.6 + Math.Sin(t * 2.9 + 1.7) * 0.4);
             float nz = (float)(Math.Sin(t * 1.1 + 0.4) * 0.6 + Math.Sin(t * 3.3 + 2.1) * 0.4);
-            float drive = draft * 0.5f;
+            float drive = draft * 1.1f; // 风巷的阵风不均匀地打在护栏和货上 —— 玩法上的力度：偏载的平台在峰值时没绑的货会滑（物理上的横向晃动本身晃不走货，见 HoistSway）
             float axX = -omegaT * omegaT * (TiltX - TargetTiltX) - 2f * zetaT * omegaT * tiltVX + drive * nx;
             float axZ = -omegaT * omegaT * (TiltZ - TargetTiltZ) - 2f * zetaT * omegaT * tiltVZ + drive * nz;
             tiltVX += axX * dt;

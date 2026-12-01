@@ -58,12 +58,12 @@ dep = lambda rs: [float(r["depth"]) for r in rs]
 col = lambda rs, k: [float(r[k]) for r in rs]
 
 fig, axs = plt.subplots(1, 3, figsize=(12, 6.2), sharey=True, gridspec_kw={"width_ratios": [1.5, 1, 1]})
-fig.suptitle("暴风雪（地面 12 m/s，阵风 ±40%，下午风层最强）里停在各个深度 110 s", x=0.02, ha="left", fontsize=12, fontweight="bold")
+fig.suptitle("暴风雪（地面 14 m/s，阵风 ±40%）+ 下午风巷最强，停在各个深度 110 s", x=0.02, ha="left", fontsize=12, fontweight="bold")
 ax = axs[0]
 ax.plot(col(g, "max_abs_m"), dep(g), color=GUIDED, lw=2, label="有稳绳")
 ax.plot(col(u, "max_abs_m"), dep(u), color=FREE, lw=2, label="无稳绳")
 ax.axvline(WALL_GAP, color=INK, lw=1)
-ax.text(WALL_GAP + 0.04, 30, "离坑壁 1.5 m", color=INK, fontsize=8, rotation=90, va="center")
+ax.text(WALL_GAP + 0.04, 125, "离坑壁 1.5 m", color=INK, fontsize=8, rotation=90, va="center")
 ax.set_xlabel("最大水平偏移（m）")
 ax.set_title("平台晃多远", loc="left")
 xmax = 2.4
@@ -72,9 +72,9 @@ landing_lines(ax, label_x=xmax - 0.05)
 peak = max(u, key=lambda r: float(r["max_abs_m"]))
 ax.annotate(f"→ {float(peak['max_abs_m']):.1f} m", xy=(xmax, float(peak["depth"])), xytext=(xmax - 0.05, float(peak["depth"]) + 5), color=FREE, fontsize=8, ha="right")
 depth_axis(ax)
-ax.text(0.45, 6, "坑口", color=GUIDED, fontsize=9)
-ax.text(1.62, 84, "隧道风（风层）", color=FREE, fontsize=9, ha="left")
-ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.62), frameon=False)
+ax.text(0.35, 27, "坑口：贴墙、井架挡风", color=INK, fontsize=9)
+ax.text(0.4, 82, "↑ 风巷（50 m、63 m）", color=INK, fontsize=9, ha="left")
+ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.2), frameon=False)
 
 ax = axs[1]
 ax.plot(col(g, "period_s"), dep(g), color=GUIDED, lw=2, label="有稳绳")
@@ -120,7 +120,7 @@ plt.close(fig)
 # ---- 3. 从 110 m 开 2 挡回顶站：一路上往坑壁偏了多少 ----
 rows = read("ascent.csv")
 fig, ax = plt.subplots(figsize=(7.5, 7))
-ax.set_title("从 B3（110 m）开 2 挡回顶站：平台往坑壁偏了多少（负数 = 往坑里）\n暴风雪、下午风层最强；最后 6 m 换 1 挡靠站，到站再停 30 s", loc="left", fontsize=11)
+ax.set_title("从 B3（110 m）开 2 挡回顶站：平台往坑壁偏了多少（负数 = 往坑里）\n暴风雪、下午风巷最强；最后 6 m 换 1 挡靠站，到站再停 30 s", loc="left", fontsize=11)
 for guided, color, name in (("1", GUIDED, "有稳绳"), ("0", FREE, "无稳绳")):
     rs = [r for r in rows if r["guided"] == guided]
     ax.plot([float(r["z"]) for r in rs], [float(r["depth"]) for r in rs], color=color, lw=1.6, label=name)

@@ -7,6 +7,7 @@ Language	Язык
 Console hands (experimental): {0}	Руки у пульта (эксперимент): {0}
 ON	ВКЛ
 OFF	ВЫКЛ
+Guide ropes (test): {0}	Направляющие канаты (тест): {0}
 Platform manual	Руководство по клети
 Hoist PU-4. Operating instructions. Double-click or right-click to read.	Подъёмная машина ПУ-4. Инструкция по эксплуатации. Двойной щелчок или правая кнопка — читать.
 Ratchet straps	Стяжные ремни
@@ -31,6 +32,9 @@ End-stop! The safety brake slammed on.	Концевой выключатель! 
 Winch {0} overheated and tripped. Let it cool, then twist STOP to reset.	Лебёдка {0} перегрелась и отключилась. Дайте остыть, затем поверните СТОП для сброса.
 A loud crack from rope {0}. Strands broken ({1}% worn).	Громкий треск в канате {0}. Порваны пряди (износ {1}%).
 Rope {0} SNAPPED.	Канат {0} ЛОПНУЛ.
+The platform caught on the landing edge.	Клеть зацепилась за край площадки.
+The platform slammed into the shaft wall.	Клеть с размаху ударилась о стену.
+The platform slammed into the landing.	Клеть с размаху ударилась о площадку.
 The plank gave way.	Доска проломилась.
 You came to on your own doorstep, five hours later. Someone hauled you out. Whatever you were carrying is gone.	Вы очнулись у своего порога через пять часов. Кто-то вытащил вас. То, что вы несли, пропало.
 PSX on	PSX вкл.
@@ -101,5 +105,3 @@ front-left (1)	передний левый (1)
 front-right (2)	передний правый (2)
 rear-right (3)	задний правый (3)
 rear-left (4)	задний левый (4)
-# 代码里已经不用的（保留备查）
-#Console: aim at a control and hold LMB — your hand reaches out. Power on, set the red clip, push the lever down.	Пульт: наведитесь на орган управления и удерживайте ЛКМ — рука потянется к нему. Включите питание, поставьте красный зажим, толкните рукоять вниз.

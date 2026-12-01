@@ -8,7 +8,7 @@ namespace FoundationPit.Game
     /// 环境的画面和危险：
     ///  - 毒气"湖"：坑里一层层半透明的黄绿色雾面，高度跟着潮汐走；相机进了毒气，雾变成浑浊的黄绿色；
     ///  - 落冰：早上回暖时从 55 m 的冰挂往下掉，砸到平台（冲击 + 砸坏格子里的货）或者人；冰挂夜里长、早上变短；
-    ///  - 风层：88–98 m 横着飘的雾，越暖越强（平台的晃动在 Hoist 里算）；
+    ///  - 风层：每个风巷口（WorldLayout.Vents）一团横着喷的雾，越暖越强（平台的横向晃动在 HoistSway 里算，倾斜扰动在 Hoist 里）；
     ///  - 天气：永久雪天，暴风雪阵风；雪花跟着相机，飘进坑口；雾和环境光随深度变暗；
     ///  - 环境声：风（地表）和低沉的嗡鸣（地下）。
     /// </summary>
@@ -23,7 +23,8 @@ namespace FoundationPit.Game
         readonly Transform root;
         readonly List<Transform> gasLayers = new List<Transform>();
         readonly List<Material> gasMats = new List<Material>();
-        readonly ParticleSystem snow, draft;
+        readonly ParticleSystem snow;
+        readonly List<ParticleSystem> drafts = new List<ParticleSystem>(); // 每个风巷口一团横着喷的雾
         readonly Light sun;
         readonly List<IceChunk> ice = new List<IceChunk>();
         float iceTimer;
@@ -85,24 +86,30 @@ namespace FoundationPit.Game
             noise.strength = 0.8f;
             noise.frequency = 0.4f;
 
-            draft = MakeParticles("DraftMist", new Color(0.75f, 0.78f, 0.8f, 0.25f), 0.9f, 300);
-            var ds = draft.shape;
-            ds.shapeType = ParticleSystemShapeType.Box;
-            ds.scale = new Vector3(4f, WorldLayout.DraftBottomDepth - WorldLayout.DraftTopDepth, 6f);
-            draft.transform.position = new Vector3(-6f, -(WorldLayout.DraftTopDepth + WorldLayout.DraftBottomDepth) * 0.5f, WorldLayout.HoistZ);
-            var dm = draft.main;
-            dm.startLifetime = 6f;
-            dm.startSpeed = 0f;
-            dm.simulationSpace = ParticleSystemSimulationSpace.World;
-            var dv = draft.velocityOverLifetime;
-            dv.enabled = true;
-            dv.space = ParticleSystemSimulationSpace.World;
-            dv.x = new ParticleSystem.MinMaxCurve(2f, 4f);
-            dv.y = new ParticleSystem.MinMaxCurve(-0.2f, 0.4f);
-            dv.z = new ParticleSystem.MinMaxCurve(-0.3f, 0.3f);
-            var dsz = draft.sizeOverLifetime;
-            dsz.enabled = true;
-            dsz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.5f, 1f, 2.5f));
+            foreach (var vent in WorldLayout.Vents)
+            {
+                var draft = MakeParticles("VentMist", new Color(0.75f, 0.78f, 0.8f, 0.25f), 0.9f, 260);
+                var ds = draft.shape;
+                ds.shapeType = ParticleSystemShapeType.Box;
+                ds.scale = new Vector3(2f, 2.2f, 0.6f);
+                draft.transform.position = new Vector3(vent.X, -vent.Depth, WorldLayout.NorthWallZ - 0.6f);
+                var dm = draft.main;
+                dm.startLifetime = 5f;
+                dm.startSpeed = 0f;
+                dm.simulationSpace = ParticleSystemSimulationSpace.World;
+                // 从巷口斜着吹向提升线、背离坑壁
+                var dir = new Vector3(WorldLayout.HoistX - vent.X, 0f, WorldLayout.HoistZ - WorldLayout.NorthWallZ).normalized;
+                var dv = draft.velocityOverLifetime;
+                dv.enabled = true;
+                dv.space = ParticleSystemSimulationSpace.World;
+                dv.x = new ParticleSystem.MinMaxCurve(dir.x * 2.5f - 0.4f, dir.x * 4.5f + 0.4f);
+                dv.y = new ParticleSystem.MinMaxCurve(-0.2f, 0.4f);
+                dv.z = new ParticleSystem.MinMaxCurve(dir.z * 2.5f - 0.4f, dir.z * 4.5f + 0.4f);
+                var dsz = draft.sizeOverLifetime;
+                dsz.enabled = true;
+                dsz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.5f, 1f, 2.5f));
+                drafts.Add(draft);
+            }
 
             var sunGo = new GameObject("Sun");
             sunGo.transform.SetParent(root, false);
@@ -252,9 +259,12 @@ namespace FoundationPit.Game
             var vel = snow.velocityOverLifetime;
             vel.x = new ParticleSystem.MinMaxCurve(1f + blizzard * 4f, 2f + blizzard * 7f);
 
-            // 风层的雾
-            var dem = draft.emission;
-            dem.rateOverTime = env.DraftStrength * 45f;
+            // 风巷口的雾
+            foreach (var d in drafts)
+            {
+                var dem = d.emission;
+                dem.rateOverTime = env.DraftStrength * 40f;
+            }
 
             // 环境声
             audio.Wind.volume = Mathf.Lerp(0.05f, 0.25f + 0.5f * blizzard, surface) + env.DraftAt(depth) * 0.35f;

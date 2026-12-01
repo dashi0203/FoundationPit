@@ -338,12 +338,15 @@ namespace FoundationPit.Game
         /// </summary>
         public static bool ConsoleHands;
 
+        /// <summary>稳绳导向（试验用）：关掉以后平台变成一个摆，看没有稳绳会怎样。</summary>
+        public static bool GuideRopes = true;
+
         public void SetOpen(bool open) => Open = open;
 
         public void Draw(float w, float h, GUIStyle label)
         {
             if (!Open) return;
-            var r = new Rect(16, 170, 300, 250);
+            var r = new Rect(16, 170, 300, 286);
             GUI.color = new Color(0.08f, 0.09f, 0.1f, 0.94f);
             GUI.DrawTexture(r, Texture2D.whiteTexture);
             GUI.color = new Color(0.45f, 0.55f, 0.35f);
@@ -361,6 +364,8 @@ namespace FoundationPit.Game
             var hb = new Rect(r.x + 12, r.y + 170, r.width - 24, 28);
             var hs = new GUIStyle(GUI.skin.button) { fontSize = 14 };
             if (GUI.Button(hb, Loc.F("Console hands (experimental): {0}", ConsoleHands ? Loc.T("ON") : Loc.T("OFF")), hs)) ConsoleHands = !ConsoleHands;
+            var gb = new Rect(r.x + 12, r.y + 206, r.width - 24, 28);
+            if (GUI.Button(gb, Loc.F("Guide ropes (test): {0}", GuideRopes ? Loc.T("ON") : Loc.T("OFF")), hs)) GuideRopes = !GuideRopes;
         }
     }
 }

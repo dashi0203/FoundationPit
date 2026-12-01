@@ -46,14 +46,8 @@ namespace FoundationPit.Sim
         /// <summary>风层强度 0..1：越暖越强。</summary>
         public float DraftStrength => Clamp01((Temperature + 32f) / 10f);
 
-        /// <summary>在某个深度受到的风层扰动（层外为 0，层边缘渐变）。</summary>
-        public float DraftAt(float depth)
-        {
-            float top = WorldLayout.DraftTopDepth, bottom = WorldLayout.DraftBottomDepth;
-            float edge = 3f;
-            float w = Clamp01((depth - (top - edge)) / edge) * Clamp01(((bottom + edge) - depth) / edge);
-            return w * DraftStrength;
-        }
+        /// <summary>在某个深度受到的风层扰动 0..1（风巷口上下才有，越暖越强）。</summary>
+        public float DraftAt(float depth) => PitWind.VentEnvelope(depth) * DraftStrength;
 
         /// <summary>落冰强度 0..1：06:00–10:30 回暖时，8 点左右最多。</summary>
         public float IceFall => IceFallAt(Hour);
@@ -67,10 +61,12 @@ namespace FoundationPit.Sim
         /// <summary>地表暴风雪强度 0..1（阵风）。</summary>
         public float Blizzard(float t)
         {
-            float slow = Noise.Smooth1(t * 0.03f, 11);
             float gust = Noise.Smooth1(t * 0.25f, 29);
-            return Clamp01(0.3f + 0.5f * slow + 0.35f * gust * gust);
+            return Clamp01(BlizzardSlow(t) + 0.35f * gust * gust);
         }
+
+        /// <summary>暴风雪的慢变化部分 0.3..0.8（几十秒一变），地面风速跟着它。</summary>
+        public float BlizzardSlow(float t) => Clamp01(0.3f + 0.5f * Noise.Smooth1(t * 0.03f, 11));
 
         /// <summary>收购车每 3 天来一次（第 2、5、8… 天），06:00 到 22:00。</summary>
         public bool TruckPresent => Day % 3 == 2 && Hour >= 6f && Hour < 22f;

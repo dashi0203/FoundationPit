@@ -47,8 +47,28 @@ namespace FoundationPit.Sim
         public const float GasLowDepth = 140f;   // 凌晨最低
         public const float IceSourceDepth = 55f; // 冰挂源头
         public const float IceSourceX = 1.2f;
-        public const float DraftTopDepth = 88f;  // 风层
-        public const float DraftBottomDepth = 98f;
+
+        // 风层 = 北壁上的旧通风巷口往外吹的风（井下和地面的温差驱动，越暖越强）。
+        // 放在 40–80 m：稳绳在中段最软，同样的风在这里晃得最厉害；毒气最高涨到 70 m，下午回程要先穿毒气再穿风巷。
+        public static readonly Vent[] Vents =
+        {
+            new Vent(50f, -5f),  // 口在提升线西边 5 m
+            new Vent(63f, 4.5f), // 口在提升线东边 4.5 m
+        };
+        public const float VentHalfHeight = 4f;   // 风影响到巷口上下多远（m）
+        public const float VentSpeed = 11f;       // 最暖的时候吹到平台的风速（m/s）
+    }
+
+    public readonly struct Vent
+    {
+        public readonly float Depth; // 巷口中心深度
+        public readonly float X;     // 巷口在北壁上的 x
+
+        public Vent(float depth, float x)
+        {
+            Depth = depth;
+            X = x;
+        }
     }
 
     public readonly struct Landing

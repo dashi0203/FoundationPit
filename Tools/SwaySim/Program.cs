@@ -19,7 +19,7 @@ static class Program
         public float Surface, Gust, Draft;
     }
 
-    static readonly Weather Storm = new Weather { Name = "storm", Surface = 12f, Gust = 0.4f, Draft = 1f };
+    static readonly Weather Storm = new Weather { Name = "storm", Surface = 14f, Gust = 0.4f, Draft = 1f }; // 游戏里暴风雪最大约 14 m/s
     static readonly Weather Severe = new Weather { Name = "severe", Surface = 18f, Gust = 0.45f, Draft = 1f };
     static readonly Weather Calm = new Weather { Name = "calm", Surface = 4f, Gust = 0.25f, Draft = 0.2f };
 
@@ -61,7 +61,7 @@ static class Program
         public void Step()
         {
             Cargo.MassAndCenter(false, 0, 0, out float m, out float cx, out float cz);
-            H.Step(Dt, m, cx, cz, 0f, T); // 旧的"风层摇倾斜"关掉，风全部走 HoistSway
+            H.Step(Dt, m, cx, cz, PitWind.VentEnvelope(H.Depth) * Draft, T); // 和游戏一样：风巷里还有倾斜扰动（PitEnvironment.DraftAt）
             foreach (var e in H.Events) if (e.Kind == HoistEventKind.Trip) Trips++;
             Wind.At(H.Depth, T, Draft, out float wx, out float wz);
             HoistSway.WindArea(Cargo, out float ax, out float az);
@@ -167,7 +167,7 @@ static class Program
         }
 
         // ---- 3. 从 B3 车间（110 m）开 2 挡上来，穿过风层和坑口，最后 6 m 换 1 挡靠站，到顶站再停 30 s ----
-        summary.AppendLine("== 从 110 m 开 2 挡回顶站（最后 6 m 换 1 挡），再停 30 s（暴风雪、下午风层最强）");
+        summary.AppendLine("== 从 110 m 开 2 挡回顶站（最后 6 m 换 1 挡），再停 30 s（暴风雪、下午风巷最强）");
         {
             var sb = new StringBuilder("guided,t,depth,x,z,cargo_g,slides,bump,snag\n");
             foreach (bool guided in new[] { true, false })

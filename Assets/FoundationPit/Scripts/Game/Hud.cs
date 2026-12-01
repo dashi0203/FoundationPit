@@ -16,6 +16,7 @@ namespace FoundationPit.Game
         public bool ShowHelp = true;
         public bool ShowDebug;
         public string Loading;
+        public string DebugExtra; // GameRoot 填（横向晃动、风）
         public float UiScale = 1f;
 
         public void Push(string text)
@@ -170,8 +171,9 @@ namespace FoundationPit.Game
                            $"load {hoist.Load[0]:F2} {hoist.Load[1]:F2} {hoist.Load[2]:F2} {hoist.Load[3]:F2}  heat {hoist.Heat[0]:F2} {hoist.Heat[1]:F2} {hoist.Heat[2]:F2} {hoist.Heat[3]:F2}\n" +
                            $"tripped {hoist.Tripped}  stop {hoist.StopLatched}  needZero {hoist.NeedZero}  clipCut {hoist.ClipCut}  clips {hoist.UpClipDepth}/{hoist.DownClipDepth}\n" +
                            $"cargo {m:F0} kg  com {cx:F2},{cz:F2}  items {cargo.Items.Count}  gas {env.GasDepth:F1} m  draft {env.DraftStrength:F2}  ice {env.IceFall:F2}\n" +
-                           $"player {player.transform.position}  ride {(player.Ride != null)}  aim {inter.DebugHit}";
-                GUI.Box(new Rect(16, h - 230, 760, 110), s, box);
+                           $"player {player.transform.position}  ride {(player.Ride != null)}  aim {inter.DebugHit}" +
+                           (DebugExtra != null ? "\n" + DebugExtra : "");
+                GUI.Box(new Rect(16, h - 250, 760, 130), s, box);
             }
             Overlay?.Invoke(w, h, new GUIStyle(small) { fontStyle = FontStyle.Bold }, small);
         }

@@ -35,6 +35,9 @@ namespace FoundationPit.Game
         float time;
         bool started;
         float coughTimer;
+        readonly HoistSway sway = new HoistSway();
+        readonly PitWind wind = new PitWind();
+        float swayMsgCooldown;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -71,7 +74,7 @@ namespace FoundationPit.Game
 
             audio = new AudioBank(transform);
             world = new WorldBuilder(transform);
-            hoistView = new HoistView(world.Root, hoist, cargo, audio);
+            hoistView = new HoistView(world.Root, hoist, cargo, audio) { Sway = sway };
             cargoSys = new CargoSystem(world.Root, cargo, hoistView, audio, economy);
             world.BuildTerrain();
             world.BuildTown(cargoSys, env);
@@ -163,6 +166,10 @@ namespace FoundationPit.Game
             bool onPlatform = player.OnPlatform(out var local);
             int steps = Mathf.CeilToInt(dt / (1f / 120f));
             float sdt = dt / steps;
+            wind.FollowWeather(env, time);
+            sway.Guided = DevMenu.GuideRopes;
+            swayMsgCooldown -= dt;
+            float wx = 0f, wz = 0f;
             for (int s = 0; s < steps; s++)
             {
                 cargo.MassAndCenter(onPlatform, local.x, local.z, out float m, out float cx, out float cz);
@@ -176,11 +183,20 @@ namespace FoundationPit.Game
                 }
                 hoist.Step(sdt, m, cx, cz, env.DraftAt(hoist.Depth), time);
                 HandleHoistEvents();
+                // 横向晃动：坑口风 + 风巷的风推平台，稳绳拉回来；撞停靠平台 / 坑壁是冲击
+                wind.At(hoist.Depth, time - dt + (s + 1) * sdt, env.DraftStrength, out wx, out wz);
+                HoistSway.WindArea(cargo, out float areaX, out float areaZ);
+                sway.Step(sdt, hoist.Depth, hoist.RopeLength, hoist.Mass, wx, wz, areaX, areaZ);
+                HandleSwayEvents();
+                // 货感受到的"坡"= 倾斜 + 平台横向加速度
+                sway.EffectiveSlope(hoist.TiltX, hoist.TiltZ, out float slopeX, out float slopeZ);
                 float nf = 1f + hoist.DeckAccel / Hoist.G;
-                cargo.Step(sdt, hoist.TiltX, hoist.TiltZ, nf);
+                cargo.Step(sdt, slopeX, slopeZ, nf);
                 cargoSys.Refresh(sdt, time);
             }
             if (cargoSys.LastMessage != null) { hud.Push(cargoSys.LastMessage); cargoSys.LastMessage = null; }
+            hud.DebugExtra = $"sway x {sway.X:F2} z {sway.Z:F2} m  v {sway.VX:F2},{sway.VZ:F2}  a {Mathf.Sqrt(sway.CargoAX * sway.CargoAX + sway.CargoAZ * sway.CargoAZ) / Hoist.G:F3} g  " +
+                             $"period {sway.NaturalPeriod(hoist.Depth, hoist.RopeLength, hoist.Mass):F1} s  guided {sway.Guided}  wind {wx:F1},{wz:F1} m/s (surface {wind.SurfaceSpeed:F1} @ {wind.DirectionDeg % 360f:F0}°)";
 
             hoistView.Update(dt, time);
             Physics.SyncTransforms();
@@ -307,6 +323,25 @@ namespace FoundationPit.Game
                     case HoistEventKind.Jolt: cargo.Jolt(e.Amount); if (e.Amount > 0.9f) audio.Play("thud", at, Mathf.Clamp01(e.Amount - 0.5f), 0.8f); break;
                     case HoistEventKind.StopPressed: audio.Play("clunk", at, 1f, 0.9f); break;
                     case HoistEventKind.Crash: audio.Play("thud", at, 1f, 0.5f); break;
+                }
+            }
+        }
+
+        void HandleSwayEvents()
+        {
+            foreach (var e in sway.Events)
+            {
+                var at = hoistView.Platform.TransformPoint(new Vector3(0f, 0.4f, WorldLayout.PlatformHalf));
+                cargo.Jolt(e.JoltG);
+                float vol = Mathf.Clamp01(0.25f + e.JoltG * 0.5f);
+                audio.Play("clunk", at, vol, 0.55f);
+                audio.Play("thud", at, vol, 0.9f);
+                if (swayMsgCooldown > 0f) continue;
+                if (e.Kind == SwayEventKind.Snag) { hud.Push(Loc.T("The platform caught on the landing edge.")); swayMsgCooldown = 4f; }
+                else if (e.JoltG > 1f)
+                {
+                    hud.Push(Loc.T(e.Kind == SwayEventKind.BumpWall ? "The platform slammed into the shaft wall." : "The platform slammed into the landing."));
+                    swayMsgCooldown = 4f;
                 }
             }
         }

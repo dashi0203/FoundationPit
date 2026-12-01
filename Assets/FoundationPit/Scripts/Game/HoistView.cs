@@ -20,6 +20,8 @@ namespace FoundationPit.Game
         readonly PlatformCargo cargo;
         readonly LineRenderer[] ropes = new LineRenderer[4];
         readonly LineRenderer[] guides = new LineRenderer[2];
+        /// <summary>平台的横向晃动（GameRoot 建好以后塞进来；null = 不晃）。</summary>
+        public HoistSway Sway;
         readonly LineRenderer cable;
         readonly Transform[] sheaves = new Transform[4];
         readonly Vector3[] drumPos = new Vector3[4];
@@ -75,10 +77,11 @@ namespace FoundationPit.Game
             for (int c = 0; c < 4; c++) ropes[c] = MakeLine(world, "Rope" + c, ropeMat, 0.032f, 7);
             for (int g = 0; g < 2; g++)
             {
-                guides[g] = MakeLine(world, "GuideRope" + g, ropeMat, 0.026f, 2);
+                guides[g] = MakeLine(world, "GuideRope" + g, ropeMat, 0.026f, 3);
                 float x = g == 0 ? 1.75f : -1.75f;
                 guides[g].SetPosition(0, new Vector3(x, WorldLayout.SheaveHeight + 0.4f, WorldLayout.HoistZ));
                 guides[g].SetPosition(1, new Vector3(x, -WorldLayout.PitDepth + 0.8f, WorldLayout.HoistZ));
+                guides[g].SetPosition(2, new Vector3(x, -WorldLayout.PitDepth + 0.8f, WorldLayout.HoistZ));
                 var w = MeshKit.MakeBox("GuideWeight" + g, new Vector3(0.6f, 0.9f, 0.6f), Mats.Solid(new Color(0.3f, 0.3f, 0.32f)), world, new Vector3(x, -WorldLayout.PitDepth + 0.45f, WorldLayout.HoistZ), true);
             }
             cable = MakeLine(world, "ControlCable", Mats.Solid(new Color(0.08f, 0.09f, 0.08f)), 0.02f, 4);
@@ -286,11 +289,24 @@ namespace FoundationPit.Game
         public void Update(float dt, float time)
         {
             // 平台位置 / 倾斜：TiltX > 0 = +x 一侧低（绕 z 轴负转），TiltZ > 0 = +z 一侧低（绕 x 轴正转）
-            Platform.position = new Vector3(WorldLayout.HoistX, -hoist.Depth, WorldLayout.HoistZ);
+            float sx = Sway != null ? Sway.X : 0f, sz = Sway != null ? Sway.Z : 0f;
+            Platform.position = new Vector3(WorldLayout.HoistX + sx, -hoist.Depth, WorldLayout.HoistZ + sz);
             Platform.rotation = Quaternion.Euler(Mathf.Atan(hoist.TiltZ) * Mathf.Rad2Deg, 0f, -Mathf.Atan(hoist.TiltX) * Mathf.Rad2Deg);
 
             gateAngle = Mathf.MoveTowards(gateAngle, cargo.GateOpen ? -90f : 0f, dt * 220f);
             Gate.localRotation = Quaternion.Euler(0f, gateAngle, 0f);
+
+            // 稳绳：有导向时从井架经过平台的导向套折一下再到井底重锤；断开导向（开发者菜单）时笔直
+            for (int g = 0; g < 2; g++)
+            {
+                float gx = g == 0 ? 1.75f : -1.75f;
+                var top = new Vector3(gx, WorldLayout.SheaveHeight + 0.4f, WorldLayout.HoistZ);
+                var bottom = new Vector3(gx, -WorldLayout.PitDepth + 0.8f, WorldLayout.HoistZ);
+                bool through = Sway != null && Sway.Guided;
+                guides[g].SetPosition(0, top);
+                guides[g].SetPosition(1, through ? Platform.TransformPoint(new Vector3(gx, 0.3f, 0f)) : Vector3.Lerp(top, bottom, 0.5f));
+                guides[g].SetPosition(2, bottom);
+            }
 
             sheaveSpin += hoist.WinchSpeed * dt / 0.45f * Mathf.Rad2Deg;
             for (int c = 0; c < 4; c++)

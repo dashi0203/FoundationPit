@@ -7,6 +7,7 @@ Language	语言
 Console hands (experimental): {0}	控制台伸手动画（实验）：{0}
 ON	开
 OFF	关
+Guide ropes (test): {0}	稳绳导向（测试）：{0}
 Platform manual	平台操作手册
 Hoist PU-4. Operating instructions. Double-click or right-click to read.	提升机 ПУ-4 操作说明。双击或右键阅读。
 Ratchet straps	棘轮绑带
@@ -31,6 +32,9 @@ End-stop! The safety brake slammed on.	撞上终端限位！安全制动猛地�
 Winch {0} overheated and tripped. Let it cool, then twist STOP to reset.	{0}的稳车过热跳闸了。等它凉下来，再拧 STOP 复位。
 A loud crack from rope {0}. Strands broken ({1}% worn).	{0}的钢缆一声脆响，断了几股（磨损 {1}%）。
 Rope {0} SNAPPED.	{0}的钢缆断了！
+The platform caught on the landing edge.	平台挂到了停靠平台的边上。
+The platform slammed into the shaft wall.	平台狠狠撞上了坑壁。
+The platform slammed into the landing.	平台狠狠撞上了停靠平台。
 The plank gave way.	跳板断了。
 You came to on your own doorstep, five hours later. Someone hauled you out. Whatever you were carrying is gone.	五个小时以后，你在自家门口醒来。有人把你拖了出来。手上拿的东西没了。
 PSX on	PSX 开
@@ -101,5 +105,3 @@ front-left (1)	左前（1 号）
 front-right (2)	右前（2 号）
 rear-right (3)	右后（3 号）
 rear-left (4)	左后（4 号）
-# 代码里已经不用的（保留备查）
-#Console: aim at a control and hold LMB — your hand reaches out. Power on, set the red clip, push the lever down.	控制台：准星对准控件，按住左键，手就会伸过去。合闸，设好红色夹子，把手柄往下推。

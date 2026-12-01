@@ -225,9 +225,10 @@ static class Program
             Check(Math.Abs(PitEnvironment.GasDepthAt(2f) - 140f) < 0.01f && Math.Abs(PitEnvironment.GasDepthAt(14f) - 70f) < 0.01f, "毒气：凌晨 2 点退到 140 m，下午 2 点涨到 70 m");
             Check(PitEnvironment.IceFallAt(12f) == 0f && PitEnvironment.IceFallAt(8f) > 0.8f, "落冰只在早上回暖时");
             var env = new PitEnvironment { Hour = 3f };
-            float night = env.DraftAt(93f);
+            float night = env.DraftAt(50f);
             env.Hour = 15f;
-            Check(env.DraftAt(93f) > night + 0.5f && env.DraftAt(60f) == 0f, "风层：下午比凌晨强，层外没有");
+            Check(env.DraftAt(50f) > night + 0.5f && env.DraftAt(63f) > 0.9f && env.DraftAt(30f) == 0f && env.DraftAt(90f) == 0f,
+                "风层：两条风巷（50、63 m），下午比凌晨强，巷口上下以外没有");
             var eco = new Economy();
             Check(eco.Deliver(ItemCatalog.Get("instrument"), 0.5f, true) == 20, "损坏一半的仪器卖一半价");
         }

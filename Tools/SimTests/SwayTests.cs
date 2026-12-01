@@ -29,17 +29,44 @@ static class SwayTests
         return (maxAbs, maxZ, bumps, sway);
     }
 
+    /// <summary>下午停在 depth 120 s（车床绑着偏在 +x 一边，铜缆盘 / 仪器 / 周转箱没绑），倾斜扰动 + 横向晃动都算，数滑了几格。</summary>
+    static int SlidesParked(float depth)
+    {
+        var h = new Hoist(depth) { Power = true };
+        var c = new PlatformCargo();
+        c.Place(ItemCatalog.Get("lathe"), 4, 2, 0).Strapped = true;
+        c.Place(ItemCatalog.Get("cable_spool"), 2, 3, 0);
+        c.Place(ItemCatalog.Get("instrument"), 2, 4, 0);
+        c.Place(ItemCatalog.Get("crate"), 0, 3, 0);
+        var sway = new HoistSway();
+        var wind = new PitWind { SurfaceSpeed = 14f, Seed = 7 };
+        var env = new PitEnvironment { Hour = 15f };
+        int slides = 0;
+        for (float t = 0; t < 120f; t += Dt)
+        {
+            c.MassAndCenter(false, 0, 0, out float m, out float cx, out float cz);
+            h.Step(Dt, m, cx, cz, env.DraftAt(h.Depth), t);
+            wind.At(h.Depth, t, env.DraftStrength, out float wx, out float wz);
+            HoistSway.WindArea(c, out float ax, out float az);
+            sway.Step(Dt, h.Depth, h.RopeLength, h.Mass, wx, wz, ax, az);
+            sway.EffectiveSlope(h.TiltX, h.TiltZ, out float sx, out float sz);
+            c.Step(Dt, sx, sz, 1f + h.DeckAccel / Hoist.G);
+            foreach (var e in c.Events) if (e.Kind == CargoEventKind.Slid) slides++;
+        }
+        return slides;
+    }
+
     public static void Run(Action<bool, string, string> check)
     {
         check(PitWind.CavityFactor(0f) == 1f && PitWind.CavityFactor(15f) < 0.5f && PitWind.CavityFactor(100f) < 0.15f,
             "风：坑口最大，往下衰减很快", $"15 m {PitWind.CavityFactor(15f):F2}  100 m {PitWind.CavityFactor(100f):F2}");
 
         var w = new PitWind { SurfaceSpeed = 12f };
-        w.At(93f, 10f, 1f, out float jx, out float jz);
-        w.At(93f, 10f, 0f, out float cx0, out float cz0);
-        w.At(60f, 10f, 1f, out float ox, out float oz);
+        w.At(50f, 10f, 1f, out float jx, out float jz);
+        w.At(50f, 10f, 0f, out float cx0, out float cz0);
+        w.At(85f, 10f, 1f, out float ox, out float oz);
         check(jz < cz0 - 1f && Math.Abs(ox) + Math.Abs(oz) < Math.Abs(jx) + Math.Abs(jz),
-            "风：风层是隧道吹出来的风，越暖越强，背离坑壁吹", $"93 m 暖 ({jx:F1},{jz:F1})  冷 ({cx0:F1},{cz0:F1})  60 m ({ox:F1},{oz:F1})");
+            "风：风层是风巷吹出来的风，越暖越强，背离坑壁吹", $"50 m 暖 ({jx:F1},{jz:F1})  冷 ({cx0:F1},{cz0:F1})  85 m ({ox:F1},{oz:F1})");
 
         float kTop = HoistSway.GuideStiffness(0f, 25000f), kMid = HoistSway.GuideStiffness(63f, 25000f), kBottom = HoistSway.GuideStiffness(145f, 25000f);
         check(kTop > kMid * 1.1f && kBottom > kMid * 1.5f, "稳绳：两端硬、中间软", $"{kTop:F0} / {kMid:F0} / {kBottom:F0} N/m");
@@ -50,17 +77,19 @@ static class SwayTests
         HoistSway.WindArea(empty, out _, out float a1);
         check(a1 > a0 + 0.3f, "迎风面积：高的货挡风", $"{a0:F2} → {a1:F2} m²");
 
-        var top = Park(0f, true, 12f, 0f, 60f);
-        check(top.maxZ <= HoistSway.LandingGap + 1e-4f && top.bumps > 0, "有稳绳：暴风雪里停在顶站，一下一下撞停靠平台", $"撞 {top.bumps} 次");
-        var near = Park(5f, true, 12f, 0f, 60f);
-        check(near.maxAbs > 0.1f && near.maxAbs < 0.8f, "有稳绳：坑口下面晃几十厘米", $"{near.maxAbs:F2} m");
-        var deep = Park(60f, true, 12f, 0f, 60f);
-        check(deep.maxAbs < 0.05f, "有稳绳：60 m 以下几乎不晃", $"{deep.maxAbs:F3} m");
-        var free = Park(5f, false, 12f, 0f, 60f);
-        check(free.maxZ >= HoistSway.WallGap - 1e-4f && free.bumps > 0, "没有稳绳：坑口下面被吹到撞坑壁", $"{free.maxAbs:F2} m，撞 {free.bumps} 次");
-        var jet = Park(93f, true, 12f, 1f, 60f);
-        var jetCold = Park(93f, true, 12f, 0f, 60f);
-        check(jet.maxAbs > jetCold.maxAbs * 3f, "有稳绳：风层里晃得比冷的时候多", $"{jetCold.maxAbs:F3} → {jet.maxAbs:F3} m");
+        var near = Park(5f, true, 14f, 1f, 60f);
+        var band = Park(50f, true, 14f, 1f, 60f);
+        var deep = Park(100f, true, 14f, 1f, 60f);
+        check(near.maxAbs < 0.25f, "有稳绳：坑口稳绳硬、又贴着墙，暴风雪里也只晃一点", $"{near.maxAbs:F2} m");
+        check(band.maxAbs > near.maxAbs * 2f && band.maxAbs > 0.4f, "有稳绳：中段风巷那一段晃得最厉害", $"{band.maxAbs:F2} m");
+        check(deep.maxAbs < 0.05f, "有稳绳：风巷以下几乎不晃", $"{deep.maxAbs:F3} m");
+        var bandCold = Park(50f, true, 14f, 0f, 60f);
+        check(band.maxAbs > bandCold.maxAbs * 3f, "有稳绳：风巷只在暖的时候吹", $"{bandCold.maxAbs:F3} → {band.maxAbs:F3} m");
+        var free = Park(5f, false, 14f, 0f, 60f);
+        check(free.maxAbs > near.maxAbs * 3f, "没有稳绳：同样的风晃得多得多", $"{free.maxAbs:F2} m，撞 {free.bumps} 次");
+
+        int offVent = SlidesParked(30f), atVent = SlidesParked(50f);
+        check(offVent == 0 && atVent > 0, "风巷前停着、车床偏在一边：没绑的货会滑；风巷外不滑", $"30 m {offVent} 格，50 m {atVent} 格");
 
         var s = new HoistSway { CargoAX = 0.981f * 2f };
         s.EffectiveSlope(0f, 0f, out float sx, out _);

@@ -64,6 +64,9 @@ namespace FoundationPit.Sim.Voxel
                         break;
                 }
             }
+            // 风巷：2.4 × 2.8 m 的旧通风巷，往岩体里挖 12 m（风从这里吹出来）
+            foreach (var v in WorldLayout.Vents)
+                Carves.Add(new CarveBox(v.X - 1.2f, v.X + 1.2f, -v.Depth - 1.4f, -v.Depth + 1.4f, wall - 1f, wall + 12f));
             // B2 东边的壁龛（脚手架走过去）
             Carves.Add(new CarveBox(8.5f, 12f, -75f, -72.5f, wall - 1f, wall + 3.5f));
         }
