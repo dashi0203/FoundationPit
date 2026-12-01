@@ -98,6 +98,17 @@ Sealed blast door	封死的防爆门
 It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.	纹丝不动。门缝里漏出暖风。门后面什么地方，有一台收音机在响。
 HoistLab ready. Pick an item on the left, aim at the deck, LMB to place.	HoistLab 准备好了。在左边选一种货，对准甲板，左键放下。
 Platform is now {0} × {0} m	平台换成了 {0} × {0} m
+Walking. Tab frees the mouse for the panel, P goes back to the free camera.	走路模式。Tab 放出鼠标点面板，P 回到自由镜头。
+You fell off. Back on the platform.	你掉下去了，放回平台上。
+Holding {0} ({1} kg)	拿着{0}（{1} kg）
+LMB place · R tap 90° / hold to turn slowly · RMB throw away	左键放下 · R 点一下转 90° / 按住慢慢转 · 右键扔掉
+{0}: {1}%	{0}：{1}%
+LMB pick up	左键拿起
+Too heavy to lift: walk into it to push	太重了拿不起：走过去推
+F strap · X delete	F 绑带 · X 删掉
+Remove the strap first (F)	先解开绑带（F）
+strapped	已绑
+asleep	静止
 Bump {0} m/s ({1} g)	撞了一下 {0} m/s（{1} g）
 {0} damaged {1}%	{0}损坏 {1}%
 A rail broke ({0})	护栏断了一截（{0}）
@@ -105,9 +116,6 @@ A rail broke ({0})	护栏断了一截（{0}）
 toe board	踢脚板
 mid rail	中横杆
 top rail	扶手
-{0}: {1}%	{0}：{1}%
-strapped	已绑
-asleep	静止
 Removed {0}	删掉了{0}
 Placed {0} items	放了 {0} 件货
 Board shelf: {0} items on it	木板架：上面放了 {0} 件
@@ -154,10 +162,16 @@ Reinforced	加固
 Mesh panels	钢板网
 Broken sections: {0} / {1}	断了的段：{0} / {1}
 Repair rails	修好护栏
+Player	玩家
+Back to the free camera (P)	回到自由镜头（P）
+Walk on the platform (P)	走上平台（P）
+WASD walk · Space jump · Ctrl crouch · Tab mouse for the panel · picking an item below puts it in your hands	WASD 走 · 空格跳 · Ctrl 蹲 · Tab 放出鼠标点面板 · 在下面点一种货就拿到手上
+Walk on the platform: carry, place, push cargo yourself	走上平台：自己搬、摆、推货
 Cargo	货物
 LMB place · R rotate · X delete · F strap (whole stack)	左键放下 · R 转 90° · X 删掉 · F 绑带（整堆）
 (none — just look)	（不放，只看）
 Rotation: {0}°	朝向：{0}°
+(R tap = 90°, hold = turn slowly)	（R 点一下 = 90°，按住 = 慢慢转）
 Random load	随机装一车
 Board shelf	木板架（示范）
 Crate tower	叠一摞周转箱
@@ -166,11 +180,11 @@ Readout	读数
 Teleported to {0} m	瞬移到 {0} m
 Sold {0} for ${1}	{0} 卖了 ${1}
 Someone is standing there	有人站在那儿
-A rope or the lamp post is in the way	会碰到钢缆或灯柱
 Can't put it on that	不能放在那上面
 Nothing to rest it on	下面没有能搭的地方
 Outside the platform: only above the rails	平台外面：只能在护栏以上
 Stacked too high	叠得太高了
+A rope or the lamp post is in the way	会碰到钢缆或灯柱
 No room there	那里放不下
 Parts tote	零件周转箱
 Bench lathe	台式车床

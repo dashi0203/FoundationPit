@@ -63,6 +63,9 @@ namespace FoundationPit.Game
         public static bool FlyDownHeld => Held(Key.Q);
         public static bool DeleteDown => Down(Key.X);
         public static bool GateDown => Down(Key.G);
+        public static bool RotateHeld => Held(Key.R);
+        public static bool RotateUp => K != null && K[Key.R].wasReleasedThisFrame;
+        public static bool WalkToggleDown => Down(Key.P);
 #else
         static bool Held(KeyCode key) => Input.GetKey(key);
         static bool Down(KeyCode key) => Input.GetKeyDown(key);
@@ -105,6 +108,9 @@ namespace FoundationPit.Game
         public static bool FlyDownHeld => Held(KeyCode.Q);
         public static bool DeleteDown => Down(KeyCode.X);
         public static bool GateDown => Down(KeyCode.G);
+        public static bool RotateHeld => Held(KeyCode.R);
+        public static bool RotateUp => Input.GetKeyUp(KeyCode.R);
+        public static bool WalkToggleDown => Down(KeyCode.P);
 #endif
     }
 }

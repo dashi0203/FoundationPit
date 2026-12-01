@@ -48,6 +48,12 @@ namespace FoundationPit.Game
         public Vector3 Local;           // 平台局部坐标
     }
 
+    /// <summary>挂在主场景的货物画面上（带一个碰撞体：人能站上去、会被挡住、准星打得到），找回是哪件货。</summary>
+    public sealed class CargoProxyTag : MonoBehaviour
+    {
+        public PhysCargo Owner;
+    }
+
     /// <summary>挂在局部物理场景里的刚体上，把碰撞交回 PlatformPhysics。</summary>
     public sealed class CargoBodyTag : MonoBehaviour
     {
@@ -100,6 +106,10 @@ namespace FoundationPit.Game
         public readonly List<PhysCargo> Items = new List<PhysCargo>();
         public readonly List<PhysEvent> Events = new List<PhysEvent>();
         readonly Collider[] overlap = new Collider[16];
+        readonly RaycastHit[] castHits = new RaycastHit[32];
+
+        /// <summary>竖着穿过平台上方的东西（吊缆、稳绳、灯柱、控制电缆）。</summary>
+        static bool IsThinObstacle(Collider c) => c.name.StartsWith("Rope") || c.name.StartsWith("Lamp");
         int nextUid = 1, nextStrap = 1;
         Quaternion prevRot = Quaternion.identity;
         Vector3 prevOmega;
@@ -167,9 +177,10 @@ namespace FoundationPit.Game
             var p = new GameObject("PlayerProxy");
             SceneManager.MoveGameObjectToScene(p, scene);
             var cap = p.AddComponent<CapsuleCollider>();
-            cap.radius = 0.3f;
-            cap.height = 1.8f;
-            cap.center = new Vector3(0f, 0.9f, 0f);
+            // 从脚底往上 0.15 m 才开始：人站在箱子上时胶囊不会插进箱子里把它挤开；侧面照样挡住滑过来的货
+            cap.radius = 0.27f;
+            cap.height = 1.6f;
+            cap.center = new Vector3(0f, 0.95f, 0f);
             playerProxy = p.AddComponent<Rigidbody>();
             playerProxy.isKinematic = true;
             playerProxy.position = new Vector3(0f, -50f, 0f);
@@ -355,6 +366,24 @@ namespace FoundationPit.Game
             playerProxy.MovePosition(local ?? new Vector3(0f, -50f, 0f));
         }
 
+        PhysCargo weightOn;
+        Vector3 weightAt;
+        float weightMass;
+
+        /// <summary>人站在某件货上（木板、箱子）：下一步把人的体重按等效重力压在那一点上（站到木板伸出去的那头，它就会翘）。null = 没站在货上。</summary>
+        public void PlayerWeight(PhysCargo c, Vector3 localPoint, float mass)
+        {
+            weightOn = c;
+            weightAt = localPoint;
+            weightMass = mass;
+        }
+
+        /// <summary>主场景的碰撞体 → 是哪件货（不是货返回 null）。</summary>
+        public static PhysCargo FromProxy(Collider c) => c != null ? c.GetComponentInParent<CargoProxyTag>()?.Owner : null;
+
+        /// <summary>拿在手上的那份画面（没有碰撞体，挂在 parent 下面，原点在底面中心）。</summary>
+        public Transform MakeHandVisual(ItemDef def, Transform parent) => BuildVisual(def, Vector3.zero, Quaternion.identity, parent);
+
         // ---------------- 放 / 拿 ----------------
 
         public static void Footprint(ItemDef def, int rot, out int w, out int d)
@@ -368,27 +397,70 @@ namespace FoundationPit.Game
         /// 拿着货对准平台（aim = 平台局部坐标里准星打中的点）：吸附到 0.125 m 网格，往下找落脚面（甲板或别的货的顶），
         /// 检查会不会撞到别的东西。pos = 放下以后底面中心，rotation = 90° 档。返回 false 时 pos 仍然给出（画红色线框）。
         /// </summary>
-        public bool PlacementPose(ItemDef def, int rot, Vector3 aim, out Vector3 pos, out Quaternion rotation, out string why)
+        public bool PlacementPose(ItemDef def, int rot, Vector3 aim, out Vector3 pos, out Quaternion rotation, out string why) =>
+            PlacementPose(def, rot * 90f, aim, out pos, out rotation, out why);
+
+        /// <summary>
+        /// 拿着货对准平台（aim = 平台局部坐标里准星打中的点），yawDeg = 朝向（R 点一下转 90°，按住慢慢转）。
+        /// 朝向是 90° 的倍数时按 0.125 m 网格让边对齐；别的角度时中心对齐到 0.125 m（斜着架到扶手上用）。
+        /// 往下找落脚面（甲板、扶手、别的货的顶），检查会不会撞到别的东西。pos = 放下以后底面中心。
+        /// 返回 false 时 pos / rotation 仍然给出（画红色线框）。
+        /// </summary>
+        public bool PlacementPose(ItemDef def, float yawDeg, Vector3 aim, out Vector3 pos, out Quaternion rotation, out string why)
         {
-            Footprint(def, rot, out int w, out int d);
-            // 护栏以上可以伸出平台外面（左右后各 2 m），前边（坑壁 / 停靠平台那面）不能伸
-            int i0 = Mathf.Clamp(Mathf.RoundToInt((aim.x + Half) / Sub - w * 0.5f), -Overhang, N - w + Overhang);
-            int j0 = Mathf.Clamp(Mathf.RoundToInt((aim.z + Half) / Sub - d * 0.5f), -Overhang, N - d);
-            bool inside = i0 >= 0 && i0 + w <= N && j0 >= 0 && j0 + d <= N;
-            float cx = -Half + (i0 + w * 0.5f) * Sub, cz = -Half + (j0 + d * 0.5f) * Sub;
-            rotation = Quaternion.Euler(0f, rot * 90f, 0f);
-            var half = new Vector3(w * Sub * 0.5f - Margin * 2f, 0.004f, d * Sub * 0.5f - Margin * 2f);
+            yawDeg = Mathf.Repeat(yawDeg, 360f);
+            float ex = def.SubSizeX * Sub * 0.5f, ez = def.SubSizeZ * Sub * 0.5f; // 货自己坐标里的半长 / 半宽
+            float cx, cz;
+            float snapped = Mathf.Round(yawDeg / 90f) * 90f;
+            if (Mathf.Abs(yawDeg - snapped) < 0.5f)
+            {
+                yawDeg = snapped;
+                int rot = Mathf.RoundToInt(snapped / 90f) % 4;
+                Footprint(def, rot, out int w, out int d);
+                int i0 = Mathf.Clamp(Mathf.RoundToInt((aim.x + Half) / Sub - w * 0.5f), -Overhang, N - w + Overhang);
+                int j0 = Mathf.Clamp(Mathf.RoundToInt((aim.z + Half) / Sub - d * 0.5f), -Overhang, N - d);
+                cx = -Half + (i0 + w * 0.5f) * Sub;
+                cz = -Half + (j0 + d * 0.5f) * Sub;
+            }
+            else
+            {
+                cx = Mathf.Round((aim.x + Half) / Sub) * Sub - Half;
+                cz = Mathf.Round((aim.z + Half) / Sub) * Sub - Half;
+            }
+            rotation = Quaternion.Euler(0f, yawDeg, 0f);
+            // 转过以后四个角的范围：前边（坑壁那面）不能伸出去，别的边最多伸出 2 m —— 超了就往回挪
+            float rx = 0f, rz = 0f;
+            for (int k = 0; k < 4; k++)
+            {
+                var corner = rotation * new Vector3((k & 1) == 0 ? -ex : ex, 0f, (k & 2) == 0 ? -ez : ez);
+                rx = Mathf.Max(rx, Mathf.Abs(corner.x));
+                rz = Mathf.Max(rz, Mathf.Abs(corner.z));
+            }
+            float lim = Half + Overhang * Sub;
+            cx = Mathf.Clamp(cx, -lim + rx, lim - rx);
+            cz = Mathf.Clamp(cz, -lim + rz, Half - rz);
+            bool inside = cx - rx >= -Half - 0.001f && cx + rx <= Half + 0.001f && cz - rz >= -Half - 0.001f && cz + rz <= Half + 0.001f;
+
+            var half = new Vector3(ex - Margin * 2f, 0.004f, ez - Margin * 2f);
             const float top = 3f;
             float baseY = 0f;
             why = null;
-            bool rest = ps.BoxCast(new Vector3(cx, top, cz), half, Vector3.down, out var hit, Quaternion.identity, top + 0.5f, ~0, QueryTriggerInteraction.Ignore);
+            // 从上往下找落脚面：吊缆、稳绳、灯柱、控制电缆是竖着穿过的，不能当落脚面，也不能挡住它下面的格子
+            // （之前第一个碰到灯柱就判"挡住了"，灯柱下面的角怎么都放不了 —— 2026-12-01 用户反馈）；真撞不撞到它们由下面的重叠检测管
+            int nh = ps.BoxCast(new Vector3(cx, top, cz), half, Vector3.down, castHits, rotation, top + 0.5f, ~0, QueryTriggerInteraction.Ignore);
+            bool rest = false;
+            RaycastHit hit = default;
+            for (int k = 0; k < nh; k++)
+            {
+                var hc = castHits[k].collider;
+                if (hc == null || IsThinObstacle(hc) || castHits[k].distance <= 0f) continue;
+                if (!rest || castHits[k].distance < hit.distance) { hit = castHits[k]; rest = true; }
+            }
             if (rest)
             {
                 baseY = top - half.y - hit.distance;
-                string hn = hit.collider.name;
                 if (hit.collider == playerProxy.GetComponent<Collider>()) why = Loc.T("Someone is standing there");
-                else if (hn.StartsWith("Rope") || hn.StartsWith("Lamp")) why = Loc.T("A rope or the lamp post is in the way");
-                else if (hn == "Console") why = Loc.T("Can't put it on that");
+                else if (hit.collider.name == "Console") why = Loc.T("Can't put it on that");
                 // 护栏（扶手、立柱、门）可以当支撑：木板就是搭在扶手上的
             }
             pos = new Vector3(cx, baseY + 0.003f, cz);
@@ -397,12 +469,12 @@ namespace FoundationPit.Game
             if (!inside && baseY < RailHeight - 0.02f) { why = Loc.T("Outside the platform: only above the rails"); return false; }
             if (baseY + def.Height > MaxStackHeight) { why = Loc.T("Stacked too high"); return false; }
             // 精确重叠：放下以后的盒子（略缩一点）和任何东西都不能相交
-            var boxHalf = new Vector3(w * Sub * 0.5f - Margin * 2f, def.Height * 0.5f - 0.004f, d * Sub * 0.5f - Margin * 2f);
-            int n = ps.OverlapBox(pos + Vector3.up * (def.Height * 0.5f + 0.002f), boxHalf, overlap, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            var boxHalf = new Vector3(ex - Margin * 2f, def.Height * 0.5f - 0.004f, ez - Margin * 2f);
+            int n = ps.OverlapBox(pos + Vector3.up * (def.Height * 0.5f + 0.002f), boxHalf, overlap, rotation, ~0, QueryTriggerInteraction.Ignore);
             if (n > 0)
             {
                 for (int k = 0; k < n; k++)
-                    if (overlap[k].name.StartsWith("Rope") || overlap[k].name.StartsWith("Lamp")) { why = Loc.T("A rope or the lamp post is in the way"); return false; }
+                    if (IsThinObstacle(overlap[k])) { why = Loc.T("A rope or the lamp post is in the way"); return false; }
                 why = Loc.T("No room there");
                 return false;
             }
@@ -458,21 +530,30 @@ namespace FoundationPit.Game
             go.GetComponent<CargoBodyTag>().Sys = this;
             c.Body = rb;
 
-            c.Visual = BuildVisual(def, pos, rotation);
+            c.Visual = BuildVisual(def, pos, rotation, view);
+            // 主场景里也要一个碰撞体：人能站上去、走路会被挡住、准星打得到（跟着画面走，挂在平台的运动学刚体下面）
+            var proxy = c.Visual.gameObject.AddComponent<BoxCollider>();
+            proxy.size = new Vector3(def.SubSizeX * Sub - Margin * 2f, def.Height, def.SubSizeZ * Sub - Margin * 2f);
+            proxy.center = new Vector3(0f, def.Height * 0.5f, 0f);
+            c.Visual.gameObject.AddComponent<CargoProxyTag>().Owner = c;
             Items.Add(c);
             Physics.SyncTransforms(); // 同一帧里接着放下一件时，射线 / 重叠检测要看得见这件
             return c;
         }
 
         /// <summary>货的画面：有模型用模型（尺寸和刚体一致的旧货），新的小件 / 木板 / 圆柱用代码拼。</summary>
-        Transform BuildVisual(ItemDef def, Vector3 pos, Quaternion rotation)
+        Transform BuildVisual(ItemDef def, Vector3 pos, Quaternion rotation, Transform parent)
         {
             float sx = def.SubSizeX * Sub, sz = def.SubSizeZ * Sub;
             var col = ItemColors.For(def);
             if (def.Shape == ItemShape.Box && def.SubX == 0 && Models.Has(def.Id))
-                return Models.Spawn(def.Id, view, pos, rotation, new Vector3(sx, def.Height, sz) * 0.94f, col).transform;
+            {
+                var mt = Models.Spawn(def.Id, parent, pos, rotation, new Vector3(sx, def.Height, sz) * 0.94f, col).transform;
+                foreach (var mc in mt.GetComponentsInChildren<Collider>()) Object.Destroy(mc); // 模型自带的碰撞体不要（碰撞体按刚体尺寸另加）
+                return mt;
+            }
             var root = new GameObject("Item_" + def.Id).transform;
-            root.SetParent(view, false);
+            root.SetParent(parent, false);
             root.localPosition = pos;
             root.localRotation = rotation;
             var m = Mats.Solid(col);
@@ -682,6 +763,14 @@ namespace FoundationPit.Game
             prevRot = platformRot;
             prevOmega = omega;
             hasPrev = true;
+
+            // 人站在某件货上：把体重压在那一点
+            if (weightOn != null && Items.Contains(weightOn) && !weightOn.Body.isKinematic)
+            {
+                weightOn.Body.WakeUp();
+                weightOn.Body.AddForceAtPosition(g * weightMass, weightAt, ForceMode.Force);
+            }
+            weightOn = null;
 
             foreach (var c in Items)
             {

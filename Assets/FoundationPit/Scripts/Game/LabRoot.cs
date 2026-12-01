@@ -37,7 +37,19 @@ namespace FoundationPit.Game
         float uiScale = 1f;  // 面板缩放（在按屏幕高度自动放大的基础上再乘）
         Vector3 camOffset = new Vector3(4.5f, 2.6f, -4.5f);
         ItemDef selected;
-        int rot;
+        float placeYaw;          // 放的朝向（平台坐标，度）：R 点一下转到下一个 90°，按住 R 慢慢转
+        float rHold = -1f;
+        // ---- 第一人称（P 切换）：走上平台，手上拿货、放货、推货；Tab 放出鼠标点面板 ----
+        PlayerRig player;
+        bool walking, cursorFree;
+        ItemDef held;
+        float heldDamage;
+        Transform heldVis;
+        bool playerOn;
+        Vector3 playerLocal;
+        PhysCargo standingOn;
+        Vector3 standingAt;
+        const float Reach = 2.6f;
         float teleportDepth = 50f;
         Vector2 scroll;
         float prevDepth;
@@ -115,6 +127,7 @@ namespace FoundationPit.Game
             platformHalf = half;
             sway.X = sway.Z = sway.VX = sway.VZ = 0f;
             BuildPlatform();
+            if (walking) player.Teleport(hoistView.Platform.TransformPoint(new Vector3(0.2f, 0.05f, 0.2f)), yaw);
             phys.Frost = frost;
             phys.SolidRails = solid;
             phys.RailLevel = level;
@@ -184,13 +197,194 @@ namespace FoundationPit.Game
             for (int k = fallen.Count - 1; k >= 0; k--)
                 if (fallen[k].go == null || Time.time - fallen[k].t > 25f) { if (fallen[k].go != null) Destroy(fallen[k].go); fallen.RemoveAt(k); }
 
-            UpdateCamera(dt);
-            UpdateCursorTools();
+            if (GameInput.WalkToggleDown) SetWalking(!walking);
+            UpdateRotation(dt);
+            if (walking) UpdateWalking(dt);
+            else
+            {
+                UpdateCamera(dt);
+                UpdateCursorTools();
+            }
+        }
+
+        void UpdateRotation(float dt)
+        {
+            if (GameInput.RotateDown) rHold = 0f;
+            if (rHold >= 0f && GameInput.RotateHeld)
+            {
+                rHold += dt;
+                if (rHold > 0.25f) placeYaw = Mathf.Repeat(placeYaw + 40f * dt, 360f);   // 按住：慢慢转（斜着架到扶手上）
+            }
+            if (rHold >= 0f && GameInput.RotateUp)
+            {
+                if (rHold <= 0.25f) placeYaw = Mathf.Repeat(Mathf.Floor(placeYaw / 90f + 0.001f) * 90f + 90f, 360f); // 点一下：下一个 90°
+                rHold = -1f;
+            }
+        }
+
+        // ---------------- 第一人称 ----------------
+
+        void SetWalking(bool on)
+        {
+            if (on == walking) return;
+            walking = on;
+            if (on)
+            {
+                if (player == null)
+                {
+                    player = PlayerRig.Create(transform, hoistView.Platform.position + Vector3.up * 0.1f, yaw);
+                    player.ColliderHit = OnPlayerHit;
+                }
+                player.gameObject.SetActive(true);
+                player.RideCandidate = hoistView.Platform;
+                player.Teleport(hoistView.Platform.TransformPoint(new Vector3(0.2f, 0.05f, 0.2f)), yaw);
+                cam.gameObject.SetActive(false);
+                cursorFree = false;
+                Log(Loc.T("Walking. Tab frees the mouse for the panel, P goes back to the free camera."));
+            }
+            else
+            {
+                DropHeld();
+                player.gameObject.SetActive(false);
+                cam.gameObject.SetActive(true);
+                playerOn = false;
+                phys.SetPlayer(null);
+            }
+        }
+
+        void UpdateWalking(float dt)
+        {
+            ghost.positionCount = 0;
+            hover = "";
+            if (GameInput.InventoryDown) cursorFree = !cursorFree;
+            Cursor.lockState = cursorFree ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = cursorFree;
+            player.RideCandidate = hoistView.Platform;
+            player.ControlEnabled = !cursorFree;
+            player.SpeedFactor = held != null ? Mathf.Clamp(1f - held.Mass / 90f, 0.55f, 1f) : 1f;
+            player.Tick(dt);
+
+            // 掉下平台：放回甲板上（实验场景不死人）
+            var plat = hoistView.Platform;
+            if (player.transform.position.y < plat.position.y - 4f)
+            {
+                player.Teleport(plat.TransformPoint(new Vector3(0.2f, 0.05f, 0.2f)), yaw);
+                Log(Loc.T("You fell off. Back on the platform."));
+            }
+
+            // 在平台上：位置给重心和物理（人挡住滑过来的货）；站在货上：体重压在那件货上
+            playerOn = player.Ride != null;
+            playerLocal = plat.InverseTransformPoint(player.transform.position);
+            phys.SetPlayer(playerOn ? playerLocal : (Vector3?)null);
+            standingOn = null;
+            if (Physics.Raycast(player.transform.position + Vector3.up * 0.3f, Vector3.down, out var gh, 0.6f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                var c = PlatformPhysics.FromProxy(gh.collider);
+                if (c != null && phys.Items.Contains(c)) { standingOn = c; standingAt = plat.InverseTransformPoint(gh.point); }
+            }
+
+            // 手上的货：举在面前
+            if (heldVis != null)
+            {
+                var ct = player.Cam.transform;
+                heldVis.position = ct.position + ct.forward * 0.75f + Vector3.down * (0.35f + held.Height * 0.3f);
+                heldVis.rotation = plat.rotation * Quaternion.Euler(0f, placeYaw, 0f);
+            }
+            if (GameInput.GateDown) ToggleGate();
+            if (cursorFree) return;
+
+            var cam2 = player.Cam.transform;
+            var o = plat.InverseTransformPoint(cam2.position);
+            var d = plat.InverseTransformDirection(cam2.forward);
+            bool got = phys.Raycast(o, d, held != null ? Reach + 1.2f : Reach, out var hit, out var cargo);
+            if (held != null)
+            {
+                hover = Loc.F("Holding {0} ({1} kg)", Loc.T(held.Name), held.Mass.ToString("F0")) + "   " + Loc.T("LMB place · R tap 90° / hold to turn slowly · RMB throw away");
+                if (GameInput.SecondaryDown) { DropHeld(); return; }
+                if (!got) return;
+                bool ok = phys.PlacementPose(held, placeYaw, hit.point, out var pos, out var q, out string why);
+                DrawGhost(held, q, pos, ok ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.35f, 0.3f));
+                if (!ok) hover += "\n" + why;
+                if (ok && GameInput.PrimaryDown)
+                {
+                    phys.Spawn(held, pos, q, heldDamage);
+                    audio.Play("thud", plat.TransformPoint(pos), 0.6f, held.Mass > 100f ? 0.7f : 1.1f);
+                    Destroy(heldVis.gameObject);
+                    heldVis = null;
+                    held = null;
+                }
+                return;
+            }
+            if (!got) return;
+            var rail = phys.RailAt(hit.collider);
+            if (rail != null) hover = Loc.F("{0}: {1}%", RailName(rail.Part.Kind), (rail.Part.Health * 100f).ToString("F0"));
+            if (cargo == null) return;
+            hover = CargoInfo(cargo) + "\n" + (cargo.Def.Carryable ? Loc.T("LMB pick up") : Loc.T("Too heavy to lift: walk into it to push")) + "   " + Loc.T("F strap · X delete");
+            if (GameInput.DeleteDown) { phys.Remove(cargo); return; }
+            if (GameInput.StrapDown)
+            {
+                if (!phys.ToggleStrap(cargo)) Log(Loc.T("No straps left"));
+                else audio.Play("ratchet", plat.TransformPoint(cargo.Body.position));
+                return;
+            }
+            if (GameInput.PrimaryDown && cargo.Def.Carryable)
+            {
+                if (cargo.Strapped) { Log(Loc.T("Remove the strap first (F)")); return; }
+                var def = cargo.Def;
+                float dmg = cargo.Damage;
+                placeYaw = Mathf.Repeat(Quaternion.Angle(Quaternion.identity, cargo.Body.rotation) < 0.01f ? 0f : cargo.Body.rotation.eulerAngles.y, 360f);
+                phys.Remove(cargo);
+                Hold(def, dmg);
+                audio.Play("thud", plat.TransformPoint(hit.point), 0.4f, 1.4f);
+            }
+        }
+
+        /// <summary>把一件货放到手上（面板上选货、从平台上拿起来都走这里）。</summary>
+        void Hold(ItemDef def, float damage)
+        {
+            DropHeld();
+            held = def;
+            heldDamage = damage;
+            heldVis = phys.MakeHandVisual(def, transform);
+        }
+
+        void DropHeld()
+        {
+            if (heldVis != null) Destroy(heldVis.gameObject);
+            heldVis = null;
+            held = null;
+        }
+
+        /// <summary>走进货里：按货的轻重推它（重的推得慢）；绑着的推不动。</summary>
+        void OnPlayerHit(ControllerColliderHit h)
+        {
+            var c = PlatformPhysics.FromProxy(h.collider);
+            if (c == null || !phys.Items.Contains(c) || c.Strapped) return;
+            var dir = h.moveDirection;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f || h.normal.y > 0.6f) return; // 站在它上面不算推
+            float speed = Mathf.Clamp(1.6f - c.Def.Mass / 200f, 0.25f, 1.2f);
+            phys.Push(c, hoistView.Platform.InverseTransformDirection(dir.normalized) * speed);
+        }
+
+        string CargoInfo(PhysCargo cargo)
+        {
+            var v = PlatformPhysics.GetVelocity(cargo.Body);
+            return $"{Loc.T(cargo.Def.Name)}  {cargo.Def.Mass:F0} kg  μ {cargo.Def.Friction * phys.FrictionScale:F2}  {(cargo.Strapped ? Loc.T("strapped") : "")}  " +
+                   $"{(cargo.Body.IsSleeping() ? Loc.T("asleep") : $"{v.magnitude:F2} m/s")}  " + (cargo.Damage > 0.01f ? Loc.F("damaged {0}%", (cargo.Damage * 100f).ToString("F0")) : "");
         }
 
         void SimStep()
         {
-            phys.MassAndCenter(false, 0f, 0f, out float m, out float cx, out float cz);
+            phys.MassAndCenter(playerOn, playerLocal.x, playerLocal.z, out float m, out float cx, out float cz);
+            if (playerOn && held != null)
+            {
+                // 手上拿着的货也压在平台上（在人站的位置）
+                cx = (cx * m + playerLocal.x * held.Mass) / (m + held.Mass);
+                cz = (cz * m + playerLocal.z * held.Mass) / (m + held.Mass);
+                m += held.Mass;
+            }
+            if (standingOn != null) phys.PlayerWeight(standingOn, standingAt, ItemCatalog.PlayerMass + (held != null ? held.Mass : 0f));
             hoist.Step(H, m, cx, cz, PitWind.VentEnvelope(hoist.Depth) * draft, simTime);
             foreach (var he in hoist.Events)
                 if (he.Kind == HoistEventKind.Knock) audio.Play("clunk", hoistView.CornerWorld(he.Corner) + Vector3.up * 3f, Mathf.Clamp01(he.Amount * 4f), 0.7f);
@@ -252,6 +446,9 @@ namespace FoundationPit.Game
             var worldPos = hoistView.Platform.TransformPoint(c.Body.position);
             var worldRot = hoistView.Platform.rotation * c.Body.rotation;
             var vis = phys.Remove(c, false);
+            foreach (var pc in vis.GetComponents<Collider>()) Destroy(pc);   // 主场景的代理碰撞体换成下面这个刚体的
+            var tag = vis.GetComponent<CargoProxyTag>();
+            if (tag != null) Destroy(tag);
             var go = new GameObject("Fallen_" + c.Def.Id);
             go.transform.SetPositionAndRotation(worldPos, worldRot);
             vis.SetParent(go.transform, true);
@@ -331,7 +528,6 @@ namespace FoundationPit.Game
             ghost.positionCount = 0;
             hover = "";
             if (GameInput.GateDown) ToggleGate();
-            if (GameInput.RotateDown) rot = (rot + 1) % 4;
             if (GameInput.SecondaryHeld || MouseOverPanel) return;
             var ray = cam.ScreenPointToRay(GameInput.MousePosition);
             var plat = hoistView.Platform;
@@ -343,9 +539,7 @@ namespace FoundationPit.Game
 
             if (cargo != null)
             {
-                var v = PlatformPhysics.GetVelocity(cargo.Body);
-                hover = $"{Loc.T(cargo.Def.Name)}  {cargo.Def.Mass:F0} kg  μ {cargo.Def.Friction * phys.FrictionScale:F2}  {(cargo.Strapped ? Loc.T("strapped") : "")}  " +
-                        $"{(cargo.Body.IsSleeping() ? Loc.T("asleep") : $"{v.magnitude:F2} m/s")}  " + (cargo.Damage > 0.01f ? Loc.F("damaged {0}%", (cargo.Damage * 100f).ToString("F0")) : "");
+                hover = CargoInfo(cargo);
                 if (GameInput.DeleteDown) { phys.Remove(cargo); Log(Loc.F("Removed {0}", Loc.T(cargo.Def.Name))); return; }
                 if (GameInput.StrapDown)
                 {
@@ -355,12 +549,12 @@ namespace FoundationPit.Game
                 }
             }
             if (selected == null) return;
-            bool ok = phys.PlacementPose(selected, rot, hit.point, out var pos, out var q, out string why);
-            DrawGhost(selected, rot, pos, ok ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.35f, 0.3f));
+            bool ok = phys.PlacementPose(selected, placeYaw, hit.point, out var pos, out var q, out string why);
+            DrawGhost(selected, q, pos, ok ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.35f, 0.3f));
             if (!ok) hover = why;
             if (ok && GameInput.PrimaryDown)
             {
-                phys.Spawn(selected, pos, q, 0f, Vector3.zero, rot);
+                phys.Spawn(selected, pos, q);
                 audio.Play("thud", plat.TransformPoint(pos), 0.6f, selected.Mass > 100f ? 0.7f : 1.1f);
             }
         }
@@ -373,19 +567,18 @@ namespace FoundationPit.Game
             audio.Play("clunk", hoistView.Platform.position, 0.7f, 1.3f);
         }
 
-        void DrawGhost(ItemDef def, int r, Vector3 pos, Color c)
+        /// <summary>线框（转过的盒子，平台坐标）。</summary>
+        void DrawGhost(ItemDef def, Quaternion q, Vector3 pos, Color c)
         {
-            PlatformPhysics.Footprint(def, r, out int w, out int dd);
-            float hx = w * PlatformPhysics.Sub * 0.5f, hz = dd * PlatformPhysics.Sub * 0.5f;
-            var a = new Vector3(pos.x - hx, pos.y, pos.z - hz);
-            var b = new Vector3(pos.x + hx, pos.y + def.Height, pos.z + hz);
+            float hx = def.SubSizeX * PlatformPhysics.Sub * 0.5f, hz = def.SubSizeZ * PlatformPhysics.Sub * 0.5f, h = def.Height;
             var p = hoistView.Platform;
+            Vector3 P(float x, float y, float z) => pos + q * new Vector3(x, y, z);
             var pts = new[]
             {
-                new Vector3(a.x, a.y, a.z), new Vector3(b.x, a.y, a.z), new Vector3(b.x, a.y, b.z), new Vector3(a.x, a.y, b.z), new Vector3(a.x, a.y, a.z),
-                new Vector3(a.x, b.y, a.z), new Vector3(b.x, b.y, a.z), new Vector3(b.x, a.y, a.z), new Vector3(b.x, b.y, a.z),
-                new Vector3(b.x, b.y, b.z), new Vector3(b.x, a.y, b.z), new Vector3(b.x, b.y, b.z),
-                new Vector3(a.x, b.y, b.z), new Vector3(a.x, a.y, b.z), new Vector3(a.x, b.y, b.z), new Vector3(a.x, b.y, a.z),
+                P(-hx, 0, -hz), P(hx, 0, -hz), P(hx, 0, hz), P(-hx, 0, hz), P(-hx, 0, -hz),
+                P(-hx, h, -hz), P(hx, h, -hz), P(hx, 0, -hz), P(hx, h, -hz),
+                P(hx, h, hz), P(hx, 0, hz), P(hx, h, hz),
+                P(-hx, h, hz), P(-hx, 0, hz), P(-hx, h, hz), P(-hx, h, -hz),
             };
             ghost.startColor = ghost.endColor = c;
             ghost.sharedMaterial.color = c;
@@ -439,6 +632,17 @@ namespace FoundationPit.Game
         void OnGUI()
         {
             if (hoist == null) return;
+            if (walking)
+            {
+                // 准星 + 准星下面的提示（不缩放）
+                GUI.matrix = Matrix4x4.identity;
+                GUI.Label(new Rect(Screen.width * 0.5f - 6, Screen.height * 0.5f - 12, 20, 24), "+");
+                if (hover.Length > 0)
+                {
+                    var st = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontSize = Mathf.RoundToInt(14 * GuiScale), wordWrap = true };
+                    GUI.Label(new Rect(Screen.width * 0.2f, Screen.height * 0.55f, Screen.width * 0.6f, Screen.height * 0.2f), hover, st);
+                }
+            }
             float sc = GuiScale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(sc, sc, 1f));
             float hgt = Screen.height / sc;
@@ -543,15 +747,24 @@ namespace FoundationPit.Game
             if (GUILayout.Button(Loc.T("Repair rails"))) phys.RepairRails();
             GUILayout.EndHorizontal();
 
+            Header(Loc.T("Player"));
+            if (GUILayout.Button(walking ? Loc.T("Back to the free camera (P)") : Loc.T("Walk on the platform (P)"))) SetWalking(!walking);
+            GUILayout.Label(walking ? Loc.T("WASD walk · Space jump · Ctrl crouch · Tab mouse for the panel · picking an item below puts it in your hands") : Loc.T("Walk on the platform: carry, place, push cargo yourself"));
+
             Header(Loc.T("Cargo"));
             GUILayout.Label(Loc.T("LMB place · R rotate · X delete · F strap (whole stack)"));
             if (GUILayout.Toggle(selected == null, Loc.T("(none — just look)"))) selected = null;
             foreach (var def in ItemCatalog.All)
             {
                 bool on = selected == def;
-                if (GUILayout.Toggle(on, $"{Loc.T(def.Name)}  {def.SubSizeX * 0.125f:0.###}×{def.SubSizeZ * 0.125f:0.###}×{def.Height:0.###} m  {def.Mass:F0} kg  μ {def.Friction:F2}") && !on) selected = def;
+                bool now = GUILayout.Toggle(on, $"{Loc.T(def.Name)}  {def.SubSizeX * 0.125f:0.###}×{def.SubSizeZ * 0.125f:0.###}×{def.Height:0.###} m  {def.Mass:F0} kg  μ {def.Friction:F2}");
+                if (now != on)
+                {
+                    selected = def;
+                    if (walking) { Hold(def, 0f); cursorFree = false; } // 走路时：点一下就拿到手上（再点再拿一件），自己去摆
+                }
             }
-            GUILayout.Label(Loc.F("Rotation: {0}°", rot * 90));
+            GUILayout.Label(Loc.F("Rotation: {0}°", placeYaw.ToString("F0")) + "  " + Loc.T("(R tap = 90°, hold = turn slowly)"));
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(Loc.T("Random load"))) RandomLoad(12);
             if (GUILayout.Button(Loc.T("Board shelf"))) BoardShelf();

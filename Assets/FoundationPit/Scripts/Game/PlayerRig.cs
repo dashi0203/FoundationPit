@@ -54,6 +54,11 @@ namespace FoundationPit.Game
         public Vector3 Facing => Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
         public float TotalMassCarried;
 
+        /// <summary>角色控制器撞到东西时（走进去推货用，HoistLab 里接）。</summary>
+        public System.Action<ControllerColliderHit> ColliderHit;
+
+        void OnControllerColliderHit(ControllerColliderHit hit) => ColliderHit?.Invoke(hit);
+
         public static PlayerRig Create(Transform parent, Vector3 position, float yawDeg)
         {
             var go = new GameObject("Player");

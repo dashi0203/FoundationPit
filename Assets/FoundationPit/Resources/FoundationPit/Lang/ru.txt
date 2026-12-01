@@ -98,6 +98,17 @@ Sealed blast door	Запертая гермодверь
 It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.	Не поддаётся. Из-под уплотнителя тянет тёплым воздухом. Где-то за ней играет радио.
 HoistLab ready. Pick an item on the left, aim at the deck, LMB to place.	HoistLab готова. Выберите груз слева, наведитесь на настил, ЛКМ — поставить.
 Platform is now {0} × {0} m	Клеть теперь {0} × {0} м
+Walking. Tab frees the mouse for the panel, P goes back to the free camera.	Режим ходьбы. Tab — мышь для панели, P — обратно к свободной камере.
+You fell off. Back on the platform.	Вы упали. Возвращаем на клеть.
+Holding {0} ({1} kg)	В руках: {0} ({1} кг)
+LMB place · R tap 90° / hold to turn slowly · RMB throw away	ЛКМ — поставить · R: нажать — 90°, держать — плавно · ПКМ — выбросить
+{0}: {1}%	{0}: {1}%
+LMB pick up	ЛКМ — взять
+Too heavy to lift: walk into it to push	Слишком тяжело поднять: толкайте, идя на него
+F strap · X delete	F — ремень · X — убрать
+Remove the strap first (F)	Сначала снимите ремень (F)
+strapped	закреплён
+asleep	покоится
 Bump {0} m/s ({1} g)	Удар {0} м/с ({1} g)
 {0} damaged {1}%	{0}: повреждение {1}%
 A rail broke ({0})	Ограждение сломалось ({0})
@@ -105,9 +116,6 @@ A rail broke ({0})	Ограждение сломалось ({0})
 toe board	бортовая доска
 mid rail	средняя перекладина
 top rail	поручень
-{0}: {1}%	{0}: {1}%
-strapped	закреплён
-asleep	покоится
 Removed {0}	Убрано: {0}
 Placed {0} items	Поставлено грузов: {0}
 Board shelf: {0} items on it	Полка из доски: на ней {0} шт.
@@ -154,10 +162,16 @@ Reinforced	Усиленное
 Mesh panels	Сетчатые панели
 Broken sections: {0} / {1}	Сломано секций: {0} / {1}
 Repair rails	Починить ограждение
+Player	Игрок
+Back to the free camera (P)	Обратно к свободной камере (P)
+Walk on the platform (P)	Встать на клеть (P)
+WASD walk · Space jump · Ctrl crouch · Tab mouse for the panel · picking an item below puts it in your hands	WASD — ходьба · Пробел — прыжок · Ctrl — присесть · Tab — мышь для панели · выбор груза ниже кладёт его в руки
+Walk on the platform: carry, place, push cargo yourself	Встаньте на клеть: носите, ставьте и толкайте груз сами
 Cargo	Груз
 LMB place · R rotate · X delete · F strap (whole stack)	ЛКМ — поставить · R — повернуть · X — убрать · F — ремень (на весь штабель)
 (none — just look)	(ничего — только смотреть)
 Rotation: {0}°	Поворот: {0}°
+(R tap = 90°, hold = turn slowly)	(R: нажать = 90°, держать = плавно)
 Random load	Случайная загрузка
 Board shelf	Полка из доски (пример)
 Crate tower	Башня из ящиков
@@ -166,11 +180,11 @@ Readout	Показания
 Teleported to {0} m	Перемещено на {0} м
 Sold {0} for ${1}	{0}: продано за ${1}
 Someone is standing there	Там кто-то стоит
-A rope or the lamp post is in the way	Мешает канат или столб фонаря
 Can't put it on that	На это ставить нельзя
 Nothing to rest it on	Не на что опереть
 Outside the platform: only above the rails	За пределами клети: только выше ограждения
 Stacked too high	Слишком высоко
+A rope or the lamp post is in the way	Мешает канат или столб фонаря
 No room there	Там нет места
 Parts tote	Ящик с деталями
 Bench lathe	Настольный токарный станок
