@@ -442,10 +442,13 @@ namespace FoundationPit.Game
             bool inside = cx - rx >= -Half - 0.001f && cx + rx <= Half + 0.001f && cz - rz >= -Half - 0.001f && cz + rz <= Half + 0.001f;
 
             var half = new Vector3(ex - Margin * 2f, 0.004f, ez - Margin * 2f);
-            const float top = 3f;
+            // 从准星打中的那个面稍上一点往下找落脚面（瞄木板底下的甲板就放甲板上，塞得进木板下面；瞄箱子顶就叠上去）。
+            // 之前是从 3 m 高处往下找，第一个碰到的面就是落点，上面架了木板以后底下怎么都放不进去（2026-12-01 用户反馈）。
+            // 想"从上面扔下去叠到最高处"就把 aim.y 给高（一键装车 / 叠周转箱这么用）。
+            float top = Mathf.Min(aim.y + 0.06f, MaxStackHeight + 0.5f);
             float baseY = 0f;
             why = null;
-            // 从上往下找落脚面：吊缆、稳绳、灯柱、控制电缆是竖着穿过的，不能当落脚面，也不能挡住它下面的格子
+            // 往下找落脚面：吊缆、稳绳、灯柱、控制电缆是竖着穿过的，不能当落脚面，也不能挡住它下面的格子
             // （之前第一个碰到灯柱就判"挡住了"，灯柱下面的角怎么都放不了 —— 2026-12-01 用户反馈）；真撞不撞到它们由下面的重叠检测管
             int nh = ps.BoxCast(new Vector3(cx, top, cz), half, Vector3.down, castHits, rotation, top + 0.5f, ~0, QueryTriggerInteraction.Ignore);
             bool rest = false;

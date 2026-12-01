@@ -596,7 +596,7 @@ namespace FoundationPit.Game
                 var def = ItemCatalog.All[Random.Range(0, ItemCatalog.All.Count)];
                 int r = Random.Range(0, 4);
                 float span = platformHalf - 0.1f;
-                var aim = new Vector3(Random.Range(-span, span), 0f, Random.Range(-span, span));
+                var aim = new Vector3(Random.Range(-span, span), 3f, Random.Range(-span, span)); // 从上面扔下去：叠到最高处
                 if (phys.PlacementPose(def, r, aim, out var pos, out var q, out _)) { phys.Spawn(def, pos, q, 0f, Vector3.zero, r); placed++; }
             }
             Log(Loc.F("Placed {0} items", placed));
@@ -623,7 +623,7 @@ namespace FoundationPit.Game
             var def = ItemCatalog.Get(id);
             int placed = 0;
             for (int k = 0; k < count; k++)
-                if (phys.PlacementPose(def, 0, new Vector3(platformHalf * 0.4f, 0f, -platformHalf * 0.4f), out var pos, out var q, out _)) { phys.Spawn(def, pos, q); placed++; }
+                if (phys.PlacementPose(def, 0, new Vector3(platformHalf * 0.4f, 3f, -platformHalf * 0.4f), out var pos, out var q, out _)) { phys.Spawn(def, pos, q); placed++; }
             Log(Loc.F("Stacked {0} × {1}", placed, Loc.T(def.Name)));
         }
 
