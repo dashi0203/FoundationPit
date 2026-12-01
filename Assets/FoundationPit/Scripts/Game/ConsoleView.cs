@@ -6,7 +6,9 @@ namespace FoundationPit.Game
 {
     /// <summary>
     /// 平台上的控制台（图 3）：代码拼几何，贴图由美术做（tex_console_paint、tex_gauge_face、tex_digits…）。
-    /// 控制台在平台后边中间（占 I = 2、3，J = 0 两格），面板朝 +Z（朝护栏门）。玩家面对它时朝 −Z，玩家的右手边是 −X。
+    /// 控制台在平台 −X 边中间（占 I = 0，J = 2、3 两格），面板朝 +X（朝平台中心）。玩家面对它时朝 −X，护栏门在玩家右手边（+Z）。
+    /// 下面的坐标都是控制台自己的局部坐标（Root）：按"控制台在 −Z 边、面板朝 +Z"写的，Root 绕平台中心转 90° 放到 −X 边（2026-12-01 用户定）。
+    /// 局部 −Z = 平台 −X（玩家面朝的方向），局部 −X = 平台 +Z（玩家的右手边）。
     /// 面板坐标 (u, v)：u 向玩家的右为正（= −x），v 是离甲板的高度。
     ///
     /// 5 个操作件：① 电源闸刀 ② 主令手柄 ③ 限位夹（右侧立柱上，蓝 = 上行、红 = 下行）④ 微调手轮 ⑤ 安全制动 STOP。
@@ -58,8 +60,11 @@ namespace FoundationPit.Game
         float wheelLastScreenAngle;
         float leverDragAngle;
 
-        // 表盘顺序：图 3 的 2 × 2（左上、右上、左下、右下）对应的角
-        static readonly int[] GaugeCorner = { 3, 2, 0, 1 };
+        // 表盘顺序：图 3 的 2 × 2（左上、右上、左下、右下）对应的角 —— 一张小地图：站在控制台前看过去，
+        // 上排 = 远处（控制台这一边，−X），左右 = 玩家的左右（右手边是护栏门 +Z）
+        //   左上 3 号（−x, −z）  右上 2 号（−x, +z）
+        //   左下 4 号（+x, −z）  右下 1 号（+x, +z）
+        static readonly int[] GaugeCorner = { 2, 1, 3, 0 };
         static readonly float[] GaugeU = { -0.310f, -0.120f, -0.310f, -0.120f };
         static readonly float[] GaugeV = { 1.324f, 1.324f, 1.180f, 1.180f };
 
@@ -69,6 +74,7 @@ namespace FoundationPit.Game
             this.audio = audio;
             Root = new GameObject("Console").transform;
             Root.SetParent(platform, false);
+            Root.localRotation = Quaternion.Euler(0f, 90f, 0f); // 绕平台中心转 90°：从后边（−Z）转到 −X 边
             Build();
         }
 
@@ -495,8 +501,7 @@ namespace FoundationPit.Game
             stopCap.localRotation = PanelRot * Quaternion.Euler(0f, 0f, stopTwist * 40f);
 
             // 铅锤：总是指向世界的正下方，带一点摆
-            var platform = Root.parent;
-            var localDown = platform.InverseTransformDirection(Vector3.down);
+            var localDown = Root.InverseTransformDirection(Vector3.down); // 铅锤挂在 Root 下，按控制台自己的坐标算
             float tx = Mathf.Atan2(-localDown.z, -localDown.y) * Mathf.Rad2Deg;
             float tz = Mathf.Atan2(localDown.x, -localDown.y) * Mathf.Rad2Deg;
             plumbAngleX = Mathf.Lerp(plumbAngleX, tx, 1f - Mathf.Exp(-dt * 4f));

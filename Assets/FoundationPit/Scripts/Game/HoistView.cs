@@ -338,7 +338,7 @@ namespace FoundationPit.Game
             cable.SetPosition(0, new Vector3(3.5f, 1.3f, WorldLayout.WinchHouseZ - 2f));
             cable.SetPosition(1, new Vector3(0.6f, WorldLayout.SheaveHeight + 0.6f, WorldLayout.HoistZ + 0.8f));
             cable.SetPosition(2, new Vector3(0.6f, WorldLayout.SheaveHeight + 0.2f, WorldLayout.HoistZ - 0.9f));
-            cable.SetPosition(3, Platform.TransformPoint(new Vector3(0.3f, 1.6f, -1.4f)));
+            cable.SetPosition(3, Console.Root.TransformPoint(new Vector3(0.3f, 1.6f, -1.4f))); // 接到控制台顶上
 
         }
     }

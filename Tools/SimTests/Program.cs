@@ -232,7 +232,8 @@ static class Program
             Check(inst.Damage > 0.2f, "易碎仪器经不起 1.4 g 的冲击", $"damage {inst.Damage:F2}");
 
             var c6 = new PlatformCargo();
-            Check(!c6.CanPlace(ItemCatalog.Get("crate"), 2, 0, 0), "控制台占的格子放不了东西");
+            Check(!c6.CanPlace(ItemCatalog.Get("crate"), 0, 2, 0) && !c6.CanPlace(ItemCatalog.Get("crate"), 0, 3, 0) && c6.CanPlace(ItemCatalog.Get("crate"), 2, 0, 0),
+                "控制台占 −X 边中间两格，后边中间空出来了");
             Check(c6.CanPlace(ItemCatalog.Get("lathe"), 0, 0, 0) && !c6.CanPlace(ItemCatalog.Get("lathe"), 5, 0, 0), "车床（2 × 1）不能伸出平台");
             Check(c6.CanPlace(ItemCatalog.Get("lathe"), 5, 0, 1), "转 90° 以后（1 × 2）可以放在边上");
         }

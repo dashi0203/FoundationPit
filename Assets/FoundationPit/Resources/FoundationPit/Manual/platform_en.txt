@@ -2,15 +2,16 @@
 How to operate the shaft platform (the hanging stage). Keep this manual with you.
 
 **How the platform hangs**
-The platform is 3 m × 3 m; its floor is a grid of 6 × 6 cells of 0.5 m. The gate is at the front (facing the pit wall and the landings), the console at the back.
+The platform is 3 m × 3 m; its floor is a grid of 6 × 6 cells of 0.5 m. The gate is at the front (facing the pit wall and the landings); the console stands in the middle of one side: at the console, the gate is on your right.
 Each corner hangs from one rope, and each rope runs to its own winch in the winch house on the surface. The console drives the four winches through the control cable.
 Two guide ropes are stretched from the headframe down to weights on the pit floor; the platform rides along them and cannot swing far.
 A measuring wheel runs on a guide rope and drives the depth counter. The counter shows the platform's real depth.
 
-**Corner numbers** (standing at the console, facing it)
-No. 4 rear-left　　No. 3 rear-right　(console side)
+**Corner numbers** (standing in the gateway, looking into the platform)
+No. 4 rear-left　　No. 3 rear-right
 No. 1 front-left　　No. 2 front-right　(gate side)
-The four dials on the console are laid out the same way.
+The console is in the middle of the right-hand side (the No. 2 / No. 3 side).
+Its four dials are a little map: standing at the console, the top row is the console side (No. 3 left, No. 2 right), the bottom row the far side (No. 4 left, No. 1 right), and the gate is on your right.
 ---
 # 1. The five controls
 Stand at the console and aim at a control. If your hand can reach it, the prompt shows how to work it: hold LMB and drag, let go to finish. Too far away → step closer. Clips set deep sit low on the column: step to the right or crouch (Ctrl). (E works the gate only.)
@@ -59,7 +60,7 @@ Controls on the left half are worked with the left hand, the right half with the
 **Landings**　surface station 0 m · shallow base 12 m · B1 dormitory 40 m · B2 hospital 75 m (scaffold to the east) · B3 workshop 110 m · core residential gate 145 m
 ---
 # 4. Loading and balance
-Hold cargo over the deck: a frame snaps to the 0.5 m grid, **green fits, red does not**, R turns it 90°. The console takes the two middle cells at the back.
+Hold cargo over the deck: a frame snaps to the 0.5 m grid, **green fits, red does not**, R turns it 90°. The console takes the two middle cells of one side.
 
 **Whichever corner the weight leans towards, that rope carries more and the platform dips that way.** The deeper the platform, the softer the ropes, and the more the same imbalance tilts it.
 

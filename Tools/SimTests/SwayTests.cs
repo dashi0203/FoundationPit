@@ -37,7 +37,7 @@ static class SwayTests
         c.Place(ItemCatalog.Get("lathe"), 4, 2, 0).Strapped = true;
         c.Place(ItemCatalog.Get("cable_spool"), 2, 3, 0);
         c.Place(ItemCatalog.Get("instrument"), 2, 4, 0);
-        c.Place(ItemCatalog.Get("crate"), 0, 3, 0);
+        c.Place(ItemCatalog.Get("crate"), 1, 3, 0);
         var sway = new HoistSway();
         var wind = new PitWind { SurfaceSpeed = 14f, Seed = 7 };
         var env = new PitEnvironment { Hour = 15f };
@@ -73,7 +73,7 @@ static class SwayTests
 
         var empty = new PlatformCargo();
         HoistSway.WindArea(empty, out _, out float a0);
-        empty.Place(ItemCatalog.Get("lathe"), 0, 3, 0);
+        empty.Place(ItemCatalog.Get("lathe"), 2, 4, 0);
         HoistSway.WindArea(empty, out _, out float a1);
         check(a1 > a0 + 0.3f, "迎风面积：高的货挡风", $"{a0:F2} → {a1:F2} m²");
 

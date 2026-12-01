@@ -94,7 +94,7 @@ static class Program
     /// <summary>测试用的一车货：车床绑着，别的都没绑。总共约 530 kg。</summary>
     static void Load(PlatformCargo c)
     {
-        var lathe = c.Place(ItemCatalog.Get("lathe"), 0, 3, 0);
+        var lathe = c.Place(ItemCatalog.Get("lathe"), 1, 4, 0);
         lathe.Strapped = true;
         c.Place(ItemCatalog.Get("radiator"), 4, 3, 0);
         c.Place(ItemCatalog.Get("crate"), 1, 5, 0);

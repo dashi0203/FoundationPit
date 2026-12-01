@@ -169,8 +169,8 @@
     <rect x="462" y="742" width="30" height="28" fill="#8a6b45" stroke="var(--ink)"/>
     <rect x="494" y="752" width="22" height="18" fill="#6b7d84" stroke="var(--ink)"/>
     <!-- 控制台 -->
-    <rect x="608" y="728" width="26" height="42" fill="var(--console)" stroke="var(--ink)"/>
-    <circle cx="621" cy="740" r="4" fill="var(--stop)"/>
+    <rect x="537" y="728" width="26" height="42" fill="var(--console)" stroke="var(--ink)"/>
+    <circle cx="550" cy="740" r="4" fill="var(--stop)"/>
     <!-- 地板 -->
     <rect x="446" y="770" width="208" height="12" fill="#4b4f55" stroke="var(--ink)"/>
     <!-- 导向套 -->
@@ -200,7 +200,7 @@
 <div class="fig" id="fig2">
 <svg width="1100" height="720" viewBox="0 0 1100 720">
   <text x="40" y="44" class="t1">图 2　平台俯视：网格、吊点、控制台</text>
-  <text x="40" y="70" class="t2">6 × 6 个 0.5 m 大格（3 m × 3 m）。四个角各吊一根钢缆，编号和控制台上的张力表一一对应。</text>
+  <text x="40" y="70" class="t2">6 × 6 个 0.5 m 大格（3 m × 3 m）。四个角各吊一根钢缆；左右按"站在护栏门口往里看"算。控制台上的张力表是站在控制台前看到的小地图。</text>
 
   <!-- 平台 x=160..580, y=150..570，每格 70 px -->
   <rect x="160" y="150" width="420" height="420" fill="#5b6066"/>
@@ -233,11 +233,14 @@
   <g fill="#fff"><circle cx="140" cy="360" r="5"/><circle cx="600" cy="360" r="5"/></g>
   <circle cx="625" cy="372" r="7" fill="#eceae4" stroke="var(--ink)" stroke-width="1.5"/>
 
-  <!-- 控制台：后边中间，占 1 格 -->
-  <rect x="300" y="152" width="70" height="66" fill="var(--console)" stroke="var(--ink)" stroke-width="1.5"/>
-  <circle cx="352" cy="172" r="7" fill="var(--stop)"/>
-  <rect x="312" y="186" width="24" height="16" fill="var(--alu)"/>
-  <text x="304" y="240" class="lbs" style="fill:#e9e9e9">控制台</text>
+  <!-- 控制台：−x 边（右边）中间，占 2 格，面板朝平台中心；操作者面朝 −x，护栏门在右手边 -->
+  <rect x="514" y="292" width="64" height="136" fill="var(--console)" stroke="var(--ink)" stroke-width="1.5"/>
+  <circle cx="532" cy="320" r="7" fill="var(--stop)"/>
+  <rect x="524" y="372" width="16" height="24" fill="var(--alu)"/>
+  <text x="519" y="448" class="lbs" style="fill:#e9e9e9">控制台</text>
+  <circle cx="470" cy="326" r="9" fill="none" stroke="#e9e9e9" stroke-width="1.5"/>
+  <path d="M480,326 L506,326" stroke="#e9e9e9" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <text x="412" y="310" class="lbs" style="fill:#e9e9e9">操作者</text>
 
   <!-- 货物示例 -->
   <rect x="164" y="294" width="132" height="62" fill="#7b5a3a" stroke="var(--ink)" stroke-width="1.5"/>
@@ -278,8 +281,8 @@
     <text x="0" y="298" class="lbs">· 质心偏向哪个角，那根缆的张力就越大，平台就往那边沉</text>
     <text x="0" y="320" class="lbs">· 玩家自己（约 80 kg）也计入质心，可以站到轻的一边压住</text>
     <text x="0" y="342" class="lbs">· 稳绳导向套放在护栏外，不占网格</text>
-    <text x="0" y="364" class="lbs">· 控制台固定在后边，门在前边，进出货不用绕过控制台</text>
-    <text x="0" y="386" class="lbs">· 控制台本身占 1 格，也有重量</text>
+    <text x="0" y="364" class="lbs">· 控制台在右边中间，操作时门在右手边，扭头就能看到走面</text>
+    <text x="0" y="386" class="lbs">· 控制台占 2 格，60 kg，空平台会微微往这边歪</text>
   </g>
   <defs><marker id="arr2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--soft)"/></marker></defs>
 </svg>

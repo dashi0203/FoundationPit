@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FoundationPit.Sim
 {
-    /// <summary>平台网格上的一件货。I / J 是占格的最小角（I 沿 x，J 沿 z；J = 0 是后边 / 控制台一侧）。</summary>
+    /// <summary>平台网格上的一件货。I / J 是占格的最小角（I 沿 x，I = 0 是 −x 边 / 控制台一侧；J 沿 z，J = 0 是后边）。</summary>
     public sealed class CargoItem
     {
         public int Uid;
@@ -39,7 +39,7 @@ namespace FoundationPit.Sim
     ///  - 高瘦的货 tan(倾角) 超过 底边 / 高 → 倒下（占格变成躺着的样子），易碎的会损坏；
     ///  - 护栏门开着、货滑出门洞 → 掉下平台（交给表现层的刚体）；
     ///  - 绑了带子的货不滑也不倒。
-    /// 控制台固定在后边中间两格（I = 2、3，J = 0）。
+    /// 控制台固定在 −X 边中间两格（I = 0，J = 2、3；2026-12-01 从后边转过来，护栏门在操作者右手边）。
     /// </summary>
     public sealed class PlatformCargo
     {
@@ -63,7 +63,10 @@ namespace FoundationPit.Sim
             }
         }
 
-        public static bool IsConsoleCell(int i, int j) => j == 0 && (i == 2 || i == 3);
+        public static bool IsConsoleCell(int i, int j) => i == 0 && (j == 2 || j == 3);
+
+        /// <summary>控制台的质心（平台局部 x、z）。</summary>
+        public const float ConsoleX = -WorldLayout.PlatformHalf + 0.25f, ConsoleZ = 0f;
 
         public static float CellCenter(int index) => -WorldLayout.PlatformHalf + (index + 0.5f) * WorldLayout.Cell;
 
@@ -143,8 +146,8 @@ namespace FoundationPit.Sim
         public void MassAndCenter(bool playerOn, float playerX, float playerZ, out float mass, out float cx, out float cz)
         {
             mass = ItemCatalog.ConsoleMass;
-            double sx = 0; // 控制台在 x = 0
-            double sz = ItemCatalog.ConsoleMass * (-WorldLayout.PlatformHalf + 0.25f);
+            double sx = ItemCatalog.ConsoleMass * ConsoleX;
+            double sz = ItemCatalog.ConsoleMass * ConsoleZ;
             foreach (var it in Items)
             {
                 mass += it.Def.Mass;

@@ -418,34 +418,41 @@ def make_console():
 
     # 平面铭牌 256x227（372:330）。代码在上面画四个表盘：圆心 (26.9 %, 29.7 %) (73.1 %, 29.7 %)
     # (26.9 %, 69.1 %) (73.1 %, 69.1 %)，直径 = 宽度的 25.8 %；表盘右下方留小灯位置。
-    # 轮廓矩形 8 %-92% x 7 %-93 %；上边中间小框 ПУЛЬТ，下边中间门洞 + ДВЕРЬ；
-    # 编号刻在每个表盘外侧（左列在左边、右列在右边），上排 4 3、下排 1 2。
+    # 一张小地图：站在控制台前看过去（控制台在平台 −X 边，玩家朝 −X，护栏门在右手边）。
+    # 轮廓矩形 8 %-92% x 7 %-93 %；上边中间小框 ПУЛЬТ（控制台这一边），右边中间门洞 + ДВЕРЬ（竖排）；
+    # 编号刻在每个表盘外侧（左列在左边、右列在右边），上排 3 2、下排 4 1（2026-12-01 控制台转到 −X 边）。
     def plan(d, W_, H_):
         lw = int(2.2 * K)
         x0, x1 = 0.08 * W_, 0.92 * W_
         y0, y1 = 0.07 * H_, 0.93 * H_
-        gx0, gx1 = 0.40 * W_, 0.60 * W_
+        gy0, gy1 = 0.38 * H_, 0.62 * H_   # 门洞在右边中间（1 m / 3 m）
         d.line((x0, y0, x1, y0), fill=INK, width=lw)
         d.line((x0, y0, x0, y1), fill=INK, width=lw)
-        d.line((x1, y0, x1, y1), fill=INK, width=lw)
-        d.line((x0, y1, gx0, y1), fill=INK, width=lw)
-        d.line((gx1, y1, x1, y1), fill=INK, width=lw)
-        for gx in (gx0, gx1):  # 门洞两侧短竖线
-            d.line((gx, y1 - 5 * K, gx, y1 + 3 * K), fill=INK, width=lw)
+        d.line((x0, y1, x1, y1), fill=INK, width=lw)
+        d.line((x1, y0, x1, gy0), fill=INK, width=lw)
+        d.line((x1, gy1, x1, y1), fill=INK, width=lw)
+        for gy in (gy0, gy1):  # 门洞两侧短横线
+            d.line((x1 - 5 * K, gy, x1 + 3 * K, gy), fill=INK, width=lw)
         # ПУЛЬТ 小框（压在上边线中间）
         bx0, bx1 = 0.385 * W_, 0.615 * W_
         by0, by1 = y0 - 1 * K, y0 + 15 * K
         d.rectangle((bx0, by0, bx1, by1), fill=(185, 188, 190), outline=INK, width=int(1.6 * K))
         f = fit_font(FONT_RU_B, "ПУЛЬТ", (bx1 - bx0) - 8 * K, (by1 - by0) - 5 * K)
         text_center(d, ((bx0 + bx1) / 2, (by0 + by1) / 2 + K * 0.5), "ПУЛЬТ", f, INK)
-        f = fit_font(FONT_RU_B, "ДВЕРЬ", (gx1 - gx0) + 6 * K, 11 * K)
-        text_center(d, (W_ / 2, y1 + K * 0.5), "ДВЕРЬ", f, INK)
+        # ДВЕРЬ：竖排贴在右边门洞上
+        f = fit_font(FONT_RU_B, "ДВЕРЬ", (gy1 - gy0) + 6 * K, 11 * K)
+        t = Image.new("RGB", (int(gy1 - gy0 + 8 * K), 14 * K), (255, 255, 255))
+        td = ImageDraw.Draw(t)
+        text_center(td, (t.size[0] / 2, t.size[1] / 2), "ДВЕРЬ", f, (0, 0, 0))
+        t = t.rotate(-90, expand=True)
+        mask = Image.fromarray((255 - np.asarray(t.convert("L"))).astype(np.uint8))
+        d._image.paste(Image.new("RGB", t.size, INK), (int(x1 + 1.5 * K - t.size[0] / 2), int(H_ / 2 - t.size[1] / 2)), mask)
         # 编号：表盘外侧，偏上
         R = 0.129 * W_
         fnum = font(FONT_RU_B, int(13 * K))
         rr = 8 * K
-        for s, (cx, cy, side) in (("4", (0.269, 0.297, -1)), ("3", (0.731, 0.297, 1)),
-                                  ("1", (0.269, 0.691, -1)), ("2", (0.731, 0.691, 1))):
+        for s, (cx, cy, side) in (("3", (0.269, 0.297, -1)), ("2", (0.731, 0.297, 1)),
+                                  ("4", (0.269, 0.691, -1)), ("1", (0.731, 0.691, 1))):
             px = cx * W_ + side * (R + 0.6 * K) * 0.86
             py = cy * H_ - R * 0.78
             px = px + side * rr * 0.4

@@ -96,8 +96,8 @@ namespace FoundationPit.Sim
             float baseArea = side * 0.25f + side * 1.1f * 0.35f;
             var colX = new float[N]; // 沿 x 方向每一列（按 i）的最高点 → 迎 z 向风
             var colZ = new float[N];
-            colX[2] = colX[3] = ConsoleHeight;
-            colZ[0] = ConsoleHeight;
+            colX[0] = ConsoleHeight;           // 控制台在 −X 边中间（I = 0，J = 2、3）
+            colZ[2] = colZ[3] = ConsoleHeight;
             if (cargo != null)
                 foreach (var it in cargo.Items)
                 {
