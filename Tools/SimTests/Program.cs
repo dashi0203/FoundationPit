@@ -164,9 +164,26 @@ static class Program
 
             var (hj, cj) = Setup(50f, -1, 0);
             float d0 = hj.Depth;
-            hj.Jog(+1); hj.Jog(+1);
-            Settle(hj, cj, 6f);
-            Check(Math.Abs((d0 - hj.Depth) - 1f) < 0.1f, "手轮往上两格 = 上升 1 m", $"{d0 - hj.Depth:F2} m");
+            // 两圈，每帧摇一点（摇得比稳车快，摇柄会被挡住，摇进去多少算多少）
+            float cranked = 0f;
+            for (int i = 0; i < 2000 && cranked < 2f * Hoist.JogPerTurn - 1e-4f; i++)
+            {
+                cranked += hj.JogBy(Math.Min(0.01f, 2f * Hoist.JogPerTurn - cranked));
+                Settle(hj, cj, Dt);
+            }
+            Settle(hj, cj, 4f);
+            Check(Math.Abs((d0 - hj.Depth) - 1f) < 0.05f, "手轮往上摇两圈 = 上升 1 m", $"{d0 - hj.Depth:F2} m");
+            Check(Math.Abs(hj.JogBy(1f) - Hoist.JogLead) < 1e-4f && Math.Abs(hj.JogBy(0.1f)) < 1e-4f, "手轮最多领先平台 1/4 圈，再摇摇不动");
+            Settle(hj, cj, 3f);
+            hj.SetGear(1);
+            Check(hj.JogBy(0.1f) == 0f, "手柄不在 0 挡时手轮锁死");
+            hj.SetGear(0);
+            Settle(hj, cj, 4f);
+            hj.PressStop();
+            Check(hj.JogBy(-0.1f) == 0f, "拍下 STOP 以后手轮锁死");
+            var light = new Hoist(50f) { Mass = 600f };
+            var heavy = new Hoist(50f) { Mass = 1400f };
+            Check(heavy.JogSpeedNow < light.JogSpeedNow * 0.7f, "越重手轮跟得越慢", $"{light.JogSpeedNow:F2} / {heavy.JogSpeedNow:F2} m/s");
         }
 
         Console.WriteLine("== 冲击和钢缆");

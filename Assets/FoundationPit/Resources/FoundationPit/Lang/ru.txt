@@ -24,6 +24,10 @@ damaged {0}%	повреждено на {0}%
 {0} toppled over — something broke	{0}: упало — что-то сломалось
 {0} toppled over	{0}: упало
 {0} slid out of the gate and fell	{0}: выскользнуло через дверь и упало
+The wheel is locked: bring the lever back to 0.	Маховик заблокирован: верните рукоять на 0.
+The wheel is locked: the power is off.	Маховик заблокирован: нет питания.
+The wheel is locked: reset STOP first.	Маховик заблокирован: сначала сбросьте СТОП.
+The wheel is locked until the winches have stopped.	Маховик заблокирован, пока лебёдки не остановятся.
 Digging the pit… {0}%	Роем котлован… {0}%
 21:00. The gas is sinking. The platform waits at the north rim of the pit.	21:00. Газ опускается. Клеть ждёт у северного края котлована.
 Walk onto the platform and up to the console. Aim at a control and hold LMB: power on, set the red clip, push the lever down.	Зайдите на клеть и подойдите к пульту. Наведитесь на орган управления и удерживайте ЛКМ: включите питание, поставьте красный зажим, толкните рукоять вниз.
@@ -65,7 +69,7 @@ Up-travel limit clip	Ограничитель подъёма
 Down-travel limit clip	Ограничитель спуска
 Hold LMB and drag up / down	Удерживайте ЛКМ и тяните вверх / вниз
 Hold LMB and drag up / down (3 up, 3 down, centre = brake) · scroll = one notch	Удерживайте ЛКМ и тяните вверх / вниз (3 вверх, 3 вниз, середина = тормоз) · колесо — одна позиция
-Hold LMB and drag round, clockwise = up, one click = 0.5 m (lever at 0) · scroll = one click	Удерживайте ЛКМ и крутите, по часовой = вверх, щелчок = 0,5 м (рукоять на 0) · колесо — один щелчок
+Hold LMB and crank round, clockwise = up, one turn = 0.5 m (lever at 0) · scroll = 5 cm	Удерживайте ЛКМ и крутите, по часовой = вверх, оборот = 0,5 м (рукоять на 0) · колесо мыши = 5 см
 LMB  twist out to reset	ЛКМ — повернуть и сбросить
 LMB  emergency brake	ЛКМ — аварийный тормоз
 Hold LMB and drag along the column · scroll = 0.5 m	Удерживайте ЛКМ и тяните вдоль колонки · колесо = 0,5 м

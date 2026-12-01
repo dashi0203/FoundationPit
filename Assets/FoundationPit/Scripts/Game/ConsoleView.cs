@@ -17,7 +17,8 @@ namespace FoundationPit.Game
     ///
     /// 操作（直接对着机器，没有特写镜头；手够得着才能操作，见 FirstPersonBody.CanReach）：
     ///   闸刀：上下拖或点一下 · 主令手柄：上下拖，松手落到最近的挡；滚轮一格一挡
-    ///   手轮：绕圈拖（顺时针 = 往上），一格 45°；滚轮一格一下 · 限位夹：上下拖，滚轮 0.5 m 一格
+    ///   手轮：绕圈拖（顺时针 = 往上），一圈 = 0.5 m，平台连续跟着走，每 1/10 圈（5 cm）咔一声；摇得比稳车快就摇不动；
+    ///         手柄不在 0 挡 / 没电 / 急停 / 跳闸时锁死；滚轮一格 = 1/10 圈 · 限位夹：上下拖，滚轮 0.5 m 一格
     ///   STOP：点一下拍下；拍下以后（或跳闸以后）再点一下 = 顺时针拧复位
     /// </summary>
     public sealed class ConsoleView
@@ -31,7 +32,10 @@ namespace FoundationPit.Game
         public const float ColumnX = -0.53f;
         public const float ColumnTop = 1.55f, ColumnBottom = 0.85f; // 0 m 和 150 m 的高度（深处的夹子低，要蹲下或站到右边去够）
         public const float LeverDegPerGear = 12f;
-        public const float WheelDegPerClick = 45f;
+        public const float WheelTickDeg = 36f; // 每 1/10 圈（5 cm）咔一声
+        /// <summary>给玩家的提示（手轮锁死时说为什么）；GameRoot 接到 HUD。</summary>
+        public System.Action<string> Message;
+        float wheelTickAccum, wheelLockedTime = -10f;
 
         public readonly Transform Root;
         readonly Hoist hoist;
@@ -363,9 +367,8 @@ namespace FoundationPit.Game
                         float d = Mathf.DeltaAngle(wheelLastScreenAngle, a);
                         wheelLastScreenAngle = a;
                         if (!handReady) break;
-                        dragAccum += -d; // 屏幕上顺时针 = 角度变小
-                        while (dragAccum >= WheelDegPerClick) { dragAccum -= WheelDegPerClick; Click(+1); }
-                        while (dragAccum <= -WheelDegPerClick) { dragAccum += WheelDegPerClick; Click(-1); }
+                        // 屏幕上顺时针 = 角度变小；指针扫过轮心时角度会跳，一帧最多算 45°
+                        if (Mathf.Abs(d) > 0.2f) Crank(Mathf.Clamp(-d, -45f, 45f));
                         break;
                     case Control.UpClip:
                     case Control.DownClip:
@@ -391,7 +394,7 @@ namespace FoundationPit.Game
             {
                 switch (Hover)
                 {
-                    case Control.Wheel: Click(sc); break;
+                    case Control.Wheel: Crank(sc * WheelTickDeg); break;
                     case Control.Lever: hoist.SetGear(hoist.Gear + sc); audio.Play("notch", Root.position); break;
                     case Control.UpClip: hoist.SetUpClip(hoist.UpClipDepth - sc * 0.5f); audio.Play("tick", Root.position); break;
                     case Control.DownClip: hoist.SetDownClip(hoist.DownClipDepth - sc * 0.5f); audio.Play("tick", Root.position); break;
@@ -400,11 +403,32 @@ namespace FoundationPit.Game
             }
         }
 
-        void Click(int dir)
+        /// <summary>摇手轮 deg 度（+ = 顺时针 = 往上）。摇进去多少，手轮就转多少；锁死 / 摇不动时不转。</summary>
+        void Crank(float deg)
         {
-            wheelAngle += dir * WheelDegPerClick;
-            if (hoist.Gear == 0) hoist.Jog(dir);
-            audio.Play("ratchet", Root.position);
+            if (!hoist.JogEngaged) { WheelLocked(); return; }
+            float got = hoist.JogBy(deg / 360f * Hoist.JogPerTurn);
+            float gotDeg = got / Hoist.JogPerTurn * 360f;
+            if (Mathf.Abs(gotDeg) < 1e-3f) return; // 摇柄领先太多（稳车跟不上）或顶到限位夹
+            wheelAngle += gotDeg;
+            wheelTickAccum += gotDeg;
+            while (Mathf.Abs(wheelTickAccum) >= WheelTickDeg)
+            {
+                wheelTickAccum -= Mathf.Sign(wheelTickAccum) * WheelTickDeg;
+                audio.Play("ratchet", Root.position, 0.45f);
+            }
+        }
+
+        void WheelLocked()
+        {
+            if (Time.time - wheelLockedTime < 2f) return;
+            wheelLockedTime = Time.time;
+            audio.Play("clunk", Root.position, 0.5f, 1.4f);
+            string why = hoist.Gear != 0 ? Loc.T("The wheel is locked: bring the lever back to 0.")
+                : !hoist.Power ? Loc.T("The wheel is locked: the power is off.")
+                : hoist.StopLatched || hoist.Tripped ? Loc.T("The wheel is locked: reset STOP first.")
+                : Loc.T("The wheel is locked until the winches have stopped.");
+            Message?.Invoke(why);
         }
 
         static float ScreenAngle(Camera cam, Vector3 world, Vector2 m)

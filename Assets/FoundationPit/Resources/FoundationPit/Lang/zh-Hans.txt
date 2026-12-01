@@ -24,6 +24,10 @@ damaged {0}%	损坏 {0}%
 {0} toppled over — something broke	{0}倒了——有东西摔坏了
 {0} toppled over	{0}倒了
 {0} slid out of the gate and fell	{0}从门洞滑出去，掉下去了
+The wheel is locked: bring the lever back to 0.	手轮锁着：先把手柄拉回 0 挡。
+The wheel is locked: the power is off.	手轮锁着：没有电。
+The wheel is locked: reset STOP first.	手轮锁着：先拧 STOP 复位。
+The wheel is locked until the winches have stopped.	稳车还没停稳，手轮锁着。
 Digging the pit… {0}%	正在挖坑……{0}%
 21:00. The gas is sinking. The platform waits at the north rim of the pit.	21:00。毒气正在下沉。平台停在坑口北边。
 Walk onto the platform and up to the console. Aim at a control and hold LMB: power on, set the red clip, push the lever down.	走上平台，走到控制台前。准星对准控件，按住左键：合闸，设好红色夹子，把手柄往下推。
@@ -65,7 +69,7 @@ Up-travel limit clip	上行限位夹
 Down-travel limit clip	下行限位夹
 Hold LMB and drag up / down	按住左键上下拖
 Hold LMB and drag up / down (3 up, 3 down, centre = brake) · scroll = one notch	按住左键上下拖（上 3 挡、下 3 挡，中间 = 抱闸）· 滚轮一格一挡
-Hold LMB and drag round, clockwise = up, one click = 0.5 m (lever at 0) · scroll = one click	按住左键绕圈拖，顺时针 = 往上，一格 = 0.5 m（手柄要在 0 挡）· 滚轮一格一下
+Hold LMB and crank round, clockwise = up, one turn = 0.5 m (lever at 0) · scroll = 5 cm	按住左键绕圈摇，顺时针 = 往上，一圈 = 0.5 m（手柄在 0 挡）· 滚轮一格 = 5 cm
 LMB  twist out to reset	左键 拧开复位
 LMB  emergency brake	左键 紧急制动
 Hold LMB and drag along the column · scroll = 0.5 m	按住左键沿立柱拖 · 滚轮 0.5 m 一格

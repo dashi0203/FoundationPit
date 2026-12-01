@@ -71,7 +71,7 @@ namespace FoundationPit.Game
             {
                 case ConsoleView.Control.Knife: return Loc.T("Hold LMB and drag up / down");
                 case ConsoleView.Control.Lever: return Loc.T("Hold LMB and drag up / down (3 up, 3 down, centre = brake) · scroll = one notch");
-                case ConsoleView.Control.Wheel: return Loc.T("Hold LMB and drag round, clockwise = up, one click = 0.5 m (lever at 0) · scroll = one click");
+                case ConsoleView.Control.Wheel: return Loc.T("Hold LMB and crank round, clockwise = up, one turn = 0.5 m (lever at 0) · scroll = 5 cm");
                 case ConsoleView.Control.Stop: return hoistViewStopLatched() ? Loc.T("LMB  twist out to reset") : Loc.T("LMB  emergency brake");
                 case ConsoleView.Control.UpClip:
                 case ConsoleView.Control.DownClip: return Loc.T("Hold LMB and drag along the column · scroll = 0.5 m");

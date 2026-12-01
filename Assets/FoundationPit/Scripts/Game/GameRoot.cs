@@ -92,6 +92,7 @@ namespace FoundationPit.Game
             interactor.CanReach = (left, p) => body.CanReach(left, p, player.Cam.transform.position);
             interactor.HandReady = () => !DevMenu.ConsoleHands || handWeight > 0.85f; // 手关掉时按下就生效
             interactor.StopLatched = () => hoist.StopLatched || hoist.Tripped;
+            hoistView.Console.Message = hud.Push;
             atmo = new Atmosphere(transform, env, hoist, cargo, hoistView, audio, world);
             audio.Motor.transform.SetParent(hoistView.Platform, false);
             audio.Scrape.transform.SetParent(hoistView.Platform, false);

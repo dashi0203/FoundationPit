@@ -27,7 +27,7 @@ namespace FoundationPit.Sim
     ///  - 倾斜：目标倾斜由四角伸长量差算出来，实际倾斜用阻尼弹簧追它，再叠加起停冲击和风层扰动。
     ///
     /// 控制（5 个操作件）：电源闸刀 Power、主令手柄 Gear（−3..3，有卡槽，0 挡抱闸）、
-    /// 上行 / 下行限位夹、微调手轮 Jog（一格 0.5 m）、安全制动 STOP（拍下急停，拧一下复位）。
+    /// 上行 / 下行限位夹、微调手轮（一圈 0.5 m，连续跟随）、安全制动 STOP（拍下急停，拧一下复位）。
     /// </summary>
     public sealed class Hoist
     {
@@ -41,8 +41,9 @@ namespace FoundationPit.Sim
         public const float MotorAccel = 0.8f;     // m/s²
         public const float ServiceBrake = 1.0f;   // 工作制动的基础减速度
         public const float SafetyBrake = 5.0f;    // 安全制动
-        public const float JogSpeed = 0.3f;
-        public const float JogStep = 0.5f;
+        public const float JogSpeed = 0.3f;     // 手轮跟随的最快速度（m/s，轻载）；越重越慢
+        public const float JogPerTurn = 0.5f;   // 手轮一圈 = 0.5 m
+        public const float JogLead = JogPerTurn * 0.25f; // 摇柄最多领先平台 1/4 圈，再往前就摇不动
         public const float BellDistance = 10f;
         public const float HeatRate = 0.37f;     // 3 挡、负荷 1.0：约 10 s 跳闸；1 挡约 36 s
         static readonly float[] GearSpeed = { 0f, 0.5f, 1.4f, 3.0f };
@@ -166,14 +167,34 @@ namespace FoundationPit.Sim
             return did;
         }
 
-        /// <summary>微调手轮转一格：+1 = 往上 0.5 m，−1 = 往下。只在主令手柄 0 挡时有效。</summary>
-        public void Jog(int dir)
+        /// <summary>
+        /// 手轮能不能摇：手柄 0 挡、有电、没急停 / 跳闸、稳车停稳了。摇不动的时候手轮是锁死的。
+        /// （手轮接的是自整角机：地面稳车跟着手轮的转角走，手上就是纯手摇的感觉。）
+        /// </summary>
+        public bool JogEngaged => Gear == 0 && PowerAvailable && Math.Abs(WinchSpeed) < 0.05f;
+
+        /// <summary>手轮跟随的速度（m/s）：轻载 0.3，越重越慢（摇柄越沉），最慢 0.12。</summary>
+        public float JogSpeedNow => JogSpeed * Clamp(900f / Math.Max(1f, Mass), 0.4f, 1f);
+
+        /// <summary>
+        /// 摇手轮：meters > 0 = 往上（顺时针）。平台连续跟着走，摇柄最多领先平台 JogLead（1/4 圈）。
+        /// 返回实际摇进去的量：锁死、顶到限位夹、领先太多时收不下 → 表现层的手轮就转不过去。
+        /// </summary>
+        public float JogBy(float meters)
         {
-            if (dir == 0) return;
-            float baseDepth = float.IsNaN(jogTarget) ? Payout : jogTarget;
-            jogTarget = baseDepth - dir * JogStep;
-            Events.Add(new HoistEvent { Kind = HoistEventKind.Jog, Amount = dir });
+            if (meters == 0f || !JogEngaged) return 0f;
+            float depth = Depth;
+            if ((meters > 0f && BlockedUp(depth)) || (meters < 0f && BlockedDown(depth))) return 0f;
+            float baseP = float.IsNaN(jogTarget) ? Payout : jogTarget;
+            float t = Clamp(baseP - meters, Payout - JogLead, Payout + JogLead);
+            float accepted = baseP - t;
+            if (Math.Abs(accepted) < 1e-6f) return 0f;
+            jogTarget = t;
+            return accepted;
         }
+
+        /// <summary>手轮还领先平台多少（m，+ = 往上）；0 = 跟上了。</summary>
+        public float JogPending => float.IsNaN(jogTarget) ? 0f : Payout - jogTarget;
 
         public static float SnapClip(float depth) => (float)Math.Round(Math.Max(0f, Math.Min(150f, depth)) / 0.5f) * 0.5f;
 
@@ -249,7 +270,7 @@ namespace FoundationPit.Sim
                     if ((jogDir > 0 && BlockedUp(depthNow)) || (jogDir < 0 && BlockedDown(depthNow))) jogTarget = float.NaN;
                     else
                     {
-                        float step = Math.Min(Math.Abs(Payout - jogTarget), JogSpeed * dt);
+                        float step = Math.Min(Math.Abs(Payout - jogTarget), JogSpeedNow * dt);
                         Payout -= jogDir * step;
                         if (Math.Abs(Payout - jogTarget) < 1e-3f) jogTarget = float.NaN;
                     }

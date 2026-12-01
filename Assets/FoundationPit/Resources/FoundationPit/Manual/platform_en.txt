@@ -21,7 +21,7 @@ Stand at the console and aim at a control. If your hand can reach it, the prompt
 
 **③ Limit clips** (on the column, far right)　**Red = down-travel limit, blue = up-travel limit.** Drag along the column, or 0.5 m per scroll step. When the platform reaches a clip, the power is cut and it stops.
 
-**④ Fine wheel** (bottom middle)　Drag it round, **clockwise = up**, one click = 0.5 m. Works only with the lever at 0.
+**④ Fine wheel** (bottom middle)　Crank it round, **clockwise = up**, **one turn = 0.5 m**; the platform follows your hand. Crank too fast and it stops turning (the winches can't keep up; the heavier the load, the stiffer it gets). Locked when the lever is off 0, the power is off or STOP is down.
 
 **⑤ STOP** (top right, red mushroom on yellow)　Click = emergency brake, a hard jolt. After an emergency stop or a trip, click again = twist it out to reset.
 
@@ -65,7 +65,7 @@ Hold cargo over the deck: a frame snaps to the 0.5 m grid, **green fits, red doe
 
 You (80 kg) and whatever you carry count too. Stand on the light side to even it out.
 
-**Heavy cargo makes the platform sink**: a lathe loaded deep down sinks it about 0.4 m, near the top hardly at all. Wind it back up with the fine wheel; a step of up to 0.3 m is fine to walk over.
+**Heavy cargo makes the platform sink**: a lathe loaded deep down sinks it about 0.4 m, near the top hardly at all. Wind it back up with the fine wheel (less than a turn); a step of up to 0.3 m is fine to walk over.
 
 **Sliding and toppling**: when the tilt beats an item's friction, it slides one cell at a time downhill until the railing or other cargo stops it. Tall, narrow things may topple first. Cargo shakes and scrapes just before it slides. **Strapped cargo neither slides nor topples.**
 
@@ -131,7 +131,7 @@ Check in this order:
 3. **Is STOP pressed in?**　Yes → click it to reset.
 4. **Is a lamp lit steadily?**　Tripped → wait for the lamps to go dark, click STOP.
 5. **Is a limit clip in the way?**　Going down with the platform already below the red clip, or going up already above the blue one → move the clip.
-6. **The fine wheel does nothing?**　The lever must be at 0; the clips stop the wheel too.
+6. **The fine wheel won't turn?**　Lever at 0, power on, STOP not down, winches stopped; it also stops against a clip.
 
 Still stuck: press F3 and see which of tripped, stop, needZero, clipCut is True.
 
