@@ -4,6 +4,9 @@ Drag to move · R while dragging to rotate · double-click the manual to read ·
 ← → or scroll to turn pages · Esc to close	← → или колесо — листать · Esc — закрыть
 DEVELOPER MENU (F2)	МЕНЮ РАЗРАБОТЧИКА (F2)
 Language	Язык
+Console hands (experimental): {0}	Руки у пульта (эксперимент): {0}
+ON	ВКЛ
+OFF	ВЫКЛ
 Platform manual	Руководство по клети
 Hoist PU-4. Operating instructions. Double-click or right-click to read.	Подъёмная машина ПУ-4. Инструкция по эксплуатации. Двойной щелчок или правая кнопка — читать.
 Ratchet straps	Стяжные ремни
@@ -49,7 +52,7 @@ F1 this help · F2 developer menu · F3 debug · F4 PSX on/off	F1 — справ
 The gas sinks at night and rises by day.	Ночью газ опускается, днём поднимается.
 Ration station (coupons) is east of the pit.	Пункт выдачи (талоны) — к востоку от котлована.
 The buyer's truck comes every third day (cash).	Скупщик приезжает каждый третий день (наличные).
-Console: aim at a control and hold LMB — your hand reaches out. Power on, set the red clip, push the lever down.	Пульт: наведитесь на орган управления и удерживайте ЛКМ — рука потянется к нему. Включите питание, поставьте красный зажим, толкните рукоять вниз.
+Console: aim at a control and hold LMB to drag it. Power on, set the red clip, push the lever down.	Пульт: наведитесь на орган управления и тяните с зажатой ЛКМ. Включите питание, поставьте красный зажим, толкните рукоять вниз.
 Main power switch	Рубильник питания
 Master lever	Командоаппарат
 Fine wheel	Маховик точной подачи
@@ -99,15 +102,4 @@ front-right (2)	передний правый (2)
 rear-right (3)	задний правый (3)
 rear-left (4)	задний левый (4)
 # 代码里已经不用的（保留备查）
-#Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down.	Зайдите на клеть, нажмите E у пульта. Включите питание, поставьте красный зажим, толкните рукоять вниз.
-#Main power switch — drag up / down	Рубильник питания — тяните вверх / вниз
-#Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch	Командоаппарат — тяните вверх / вниз (3 вверх, 3 вниз, середина = тормоз). Колесо — одна позиция
-#Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click	Маховик точной подачи — крутите, по часовой = вверх, щелчок = 0,5 м (рукоять на 0). Колесо — один щелчок
-#STOP — click to twist and reset	СТОП — щёлкните, чтобы повернуть и сбросить
-#STOP — emergency brake	СТОП — аварийный тормоз
-#Up-travel limit clip — drag along the column, scroll = 0.5 m	Ограничитель подъёма — тяните вдоль колонки, колесо = 0,5 м
-#Down-travel limit clip — drag along the column, scroll = 0.5 m	Ограничитель спуска — тяните вдоль колонки, колесо = 0,5 м
-#E / Esc  step back from the console · hold RMB to look around	E / Esc — отойти от пульта · удерживайте ПКМ, чтобы осмотреться
-#F strap cargo on the platform · E gate / console	F — закрепить груз на клети · E — дверь / пульт
-#Console: power on, set the red clip to where you want to stop, push the lever down.	Пульт: включите питание, поставьте красный зажим на нужную глубину, толкните рукоять вниз.
-#E  use the console	E — встать за пульт
+#Console: aim at a control and hold LMB — your hand reaches out. Power on, set the red clip, push the lever down.	Пульт: наведитесь на орган управления и удерживайте ЛКМ — рука потянется к нему. Включите питание, поставьте красный зажим, толкните рукоять вниз.

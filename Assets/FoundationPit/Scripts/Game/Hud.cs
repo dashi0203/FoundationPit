@@ -155,7 +155,7 @@ namespace FoundationPit.Game
                     "The gas sinks at night and rises by day.",
                     "Ration station (coupons) is east of the pit.",
                     "The buyer's truck comes every third day (cash).",
-                    "Console: aim at a control and hold LMB — your hand reaches out. Power on, set the red clip, push the lever down.",
+                    "Console: aim at a control and hold LMB to drag it. Power on, set the red clip, push the lever down.",
                 };
                 var sb = new System.Text.StringBuilder();
                 foreach (var l in lines) sb.Append(l.Length == 0 ? "" : Loc.T(l)).Append('\n');

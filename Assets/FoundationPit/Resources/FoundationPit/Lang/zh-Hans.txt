@@ -4,6 +4,9 @@ Drag to move · R while dragging to rotate · double-click the manual to read ·
 ← → or scroll to turn pages · Esc to close	← → 或滚轮翻页 · Esc 关闭
 DEVELOPER MENU (F2)	开发者菜单（F2）
 Language	语言
+Console hands (experimental): {0}	控制台伸手动画（实验）：{0}
+ON	开
+OFF	关
 Platform manual	平台操作手册
 Hoist PU-4. Operating instructions. Double-click or right-click to read.	提升机 ПУ-4 操作说明。双击或右键阅读。
 Ratchet straps	棘轮绑带
@@ -49,7 +52,7 @@ F1 this help · F2 developer menu · F3 debug · F4 PSX on/off	F1 本说明 · F
 The gas sinks at night and rises by day.	毒气夜里下沉，白天上涨。
 Ration station (coupons) is east of the pit.	配给站（配给券）在坑的东边。
 The buyer's truck comes every third day (cash).	收购车每三天来一次（现金）。
-Console: aim at a control and hold LMB — your hand reaches out. Power on, set the red clip, push the lever down.	控制台：准星对准控件，按住左键，手就会伸过去。合闸，设好红色夹子，把手柄往下推。
+Console: aim at a control and hold LMB to drag it. Power on, set the red clip, push the lever down.	控制台：准星对准控件，按住左键拖。合闸，设好红色夹子，把手柄往下推。
 Main power switch	电源闸刀
 Master lever	主令手柄
 Fine wheel	微调手轮
@@ -99,15 +102,4 @@ front-right (2)	右前（2 号）
 rear-right (3)	右后（3 号）
 rear-left (4)	左后（4 号）
 # 代码里已经不用的（保留备查）
-#Walk onto the platform, press E at the console. Power on, set the red clip, push the lever down.	走上平台，对着控制台按 E。合闸，设好红色夹子，把手柄往下推。
-#Main power switch — drag up / down	电源闸刀——上下拖
-#Master lever — drag up / down (3 up, 3 down, centre = brake). Scroll = one notch	主令手柄——上下拖（上 3 挡、下 3 挡，中间 = 抱闸）。滚轮一格一挡
-#Fine wheel — drag round, clockwise = up, one click = 0.5 m (lever must be at 0). Scroll = one click	微调手轮——绕圈拖，顺时针 = 往上，一格 = 0.5 m（手柄要在 0 挡）。滚轮一格一下
-#STOP — click to twist and reset	STOP——点一下拧开复位
-#STOP — emergency brake	STOP——安全制动
-#Up-travel limit clip — drag along the column, scroll = 0.5 m	上行限位夹——沿立柱拖，滚轮 0.5 m 一格
-#Down-travel limit clip — drag along the column, scroll = 0.5 m	下行限位夹——沿立柱拖，滚轮 0.5 m 一格
-#E / Esc  step back from the console · hold RMB to look around	E / Esc 离开控制台 · 按住右键转头看
-#F strap cargo on the platform · E gate / console	F 给平台上的货绑带 · E 护栏门 / 控制台
-#Console: power on, set the red clip to where you want to stop, push the lever down.	控制台：合闸，把红色夹子设到要停的深度，把手柄往下推。
-#E  use the console	E 使用控制台
+#Console: aim at a control and hold LMB — your hand reaches out. Power on, set the red clip, push the lever down.	控制台：准星对准控件，按住左键，手就会伸过去。合闸，设好红色夹子，把手柄往下推。

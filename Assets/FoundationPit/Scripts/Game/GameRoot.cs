@@ -87,7 +87,7 @@ namespace FoundationPit.Game
             player.ControlEnabled = false;
             interactor = new Interactor(player, cargoSys, hoistView, cargo, world, audio) { Message = hud.Push };
             interactor.CanReach = (left, p) => body.CanReach(left, p, player.Cam.transform.position);
-            interactor.HandReady = () => handWeight > 0.85f;
+            interactor.HandReady = () => !DevMenu.ConsoleHands || handWeight > 0.85f; // 手关掉时按下就生效
             interactor.StopLatched = () => hoist.StopLatched || hoist.Tripped;
             atmo = new Atmosphere(transform, env, hoist, cargo, hoistView, audio, world);
             audio.Motor.transform.SetParent(hoistView.Platform, false);
@@ -229,7 +229,8 @@ namespace FoundationPit.Game
             var con = hoistView.Console;
             float lean = 0f;
             // 操作控制台：按下左键手才伸过去（约 0.2 s），松开收回；拍 STOP、滚轮微调是伸过去点一下
-            var want = con.Active != ConsoleView.Control.None ? con.Active
+            var want = !DevMenu.ConsoleHands ? ConsoleView.Control.None
+                : con.Active != ConsoleView.Control.None ? con.Active
                 : (Time.time - con.TapTime < 0.45f ? con.TapControl : ConsoleView.Control.None);
             if (want != ConsoleView.Control.None) handControl = want;
             handWeight = Mathf.MoveTowards(handWeight, want != ConsoleView.Control.None ? 1f : 0f, dt / 0.2f);

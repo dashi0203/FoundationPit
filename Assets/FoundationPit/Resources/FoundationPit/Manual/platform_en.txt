@@ -13,7 +13,7 @@ No. 1 front-left　　No. 2 front-right　(gate side)
 The four dials on the console are laid out the same way.
 ---
 # 1. The five controls
-Stand at the console and aim at a control. If your hand can reach it, hold LMB: your hand reaches out, then drag. Let go and the hand comes back. Too far away → step closer. Clips set deep sit low on the column: step to the right or crouch (Ctrl). (E works the gate only.)
+Stand at the console and aim at a control. If your hand can reach it, the prompt shows how to work it: hold LMB and drag, let go to finish. Too far away → step closer. Clips set deep sit low on the column: step to the right or crouch (Ctrl). (E works the gate only.)
 
 **① Main power switch** (bottom left)　Drag up = on, drag down = off. Without power nothing moves.
 

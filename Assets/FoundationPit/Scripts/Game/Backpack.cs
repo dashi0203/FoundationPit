@@ -332,12 +332,18 @@ namespace FoundationPit.Game
     {
         public bool Open { get; private set; }
 
+        /// <summary>
+        /// 操作控制台时手伸过去（IK + 弯腰的动画）。2026-12-01 用户定：DEMO 阶段默认关掉——手会挡住按钮和拉杆，反而看不清，以后再精调。
+        /// 关掉时：够得着的判定照旧（站远了操作不了），按下左键立刻生效，看不到手。
+        /// </summary>
+        public static bool ConsoleHands;
+
         public void SetOpen(bool open) => Open = open;
 
         public void Draw(float w, float h, GUIStyle label)
         {
             if (!Open) return;
-            var r = new Rect(16, 170, 300, 170);
+            var r = new Rect(16, 170, 300, 250);
             GUI.color = new Color(0.08f, 0.09f, 0.1f, 0.94f);
             GUI.DrawTexture(r, Texture2D.whiteTexture);
             GUI.color = new Color(0.45f, 0.55f, 0.35f);
@@ -352,6 +358,9 @@ namespace FoundationPit.Game
                 var st = new GUIStyle(GUI.skin.button) { fontSize = 14, fontStyle = cur ? FontStyle.Bold : FontStyle.Normal };
                 if (GUI.Button(b, (cur ? "● " : "○ ") + Loc.Names[i], st)) Loc.Set((Loc.Lang)i);
             }
+            var hb = new Rect(r.x + 12, r.y + 170, r.width - 24, 28);
+            var hs = new GUIStyle(GUI.skin.button) { fontSize = 14 };
+            if (GUI.Button(hb, Loc.F("Console hands (experimental): {0}", ConsoleHands ? Loc.T("ON") : Loc.T("OFF")), hs)) ConsoleHands = !ConsoleHands;
         }
     }
 }
