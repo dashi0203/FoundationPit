@@ -260,6 +260,7 @@ namespace FoundationPit.Game
             var vis = Models.Spawn(def.Id, view, pos, rotation, size * 0.94f, ItemColors.For(def));
             c.Visual = vis.transform;
             Items.Add(c);
+            Physics.SyncTransforms(); // 同一帧里接着放下一件时，射线 / 重叠检测要看得见这件
             return c;
         }
 

@@ -31,7 +31,8 @@ namespace FoundationPit.Game
         float timeScale = 1f, acc, simTime, draft = 0.5f;
         bool paused, follow = true;
         int stepRequests;
-        float yaw = -150f, pitch = 20f;
+        float yaw, pitch;
+        float uiScale = 1f;  // 面板缩放（在按屏幕高度自动放大的基础上再乘）
         Vector3 camOffset = new Vector3(4.5f, 2.6f, -4.5f);
         ItemDef selected;
         int rot;
@@ -79,6 +80,7 @@ namespace FoundationPit.Game
             ghost.useWorldSpace = true;
             ghost.widthMultiplier = 0.01f;
             ghost.positionCount = 0;
+            LookAtPlatform();
             Log(Loc.T("HoistLab ready. Pick an item on the left, aim at the deck, LMB to place."));
         }
 
@@ -115,7 +117,10 @@ namespace FoundationPit.Game
 
         static Quaternion PlatformRot(Hoist h) => Quaternion.Euler(Mathf.Atan(h.TiltZ) * Mathf.Rad2Deg, 0f, -Mathf.Atan(h.TiltX) * Mathf.Rad2Deg);
 
-        bool MouseOverPanel => GameInput.MousePosition.x < PanelWidth + 10f;
+        /// <summary>面板的缩放：和 HUD 一样按屏幕高度放大（4K 约 2.7 倍），再乘 uiScale。</summary>
+        float GuiScale => Mathf.Max(1f, Screen.height / 800f) * uiScale;
+
+        bool MouseOverPanel => GameInput.MousePosition.x < (PanelWidth + 10f) * GuiScale;
 
         void Update()
         {
@@ -226,6 +231,16 @@ namespace FoundationPit.Game
             cam.transform.SetPositionAndRotation(anchor + camOffset, q);
         }
 
+        /// <summary>镜头转过去对着平台中心（开场、点按钮时）。</summary>
+        void LookAtPlatform()
+        {
+            if (!follow) SetFollow(true);
+            if (camOffset.sqrMagnitude < 4f) camOffset = new Vector3(4.5f, 2.6f, -4.5f);
+            var dir = new Vector3(0f, 0.6f, 0f) - camOffset;
+            yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+            pitch = -Mathf.Asin(dir.y / dir.magnitude) * Mathf.Rad2Deg;
+        }
+
         void SetFollow(bool on)
         {
             if (on == follow) return;
@@ -330,15 +345,32 @@ namespace FoundationPit.Game
         void OnGUI()
         {
             if (hoist == null) return;
+            float sc = GuiScale;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(sc, sc, 1f));
+            float hgt = Screen.height / sc;
             GUI.color = new Color(0.07f, 0.08f, 0.09f, 0.9f);
-            GUI.DrawTexture(new Rect(0, 0, PanelWidth + 10f, Screen.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0, 0, PanelWidth + 10f, hgt), Texture2D.whiteTexture);
             GUI.color = Color.white;
-            GUILayout.BeginArea(new Rect(8, 8, PanelWidth, Screen.height - 16));
+            GUILayout.BeginArea(new Rect(8, 8, PanelWidth, hgt - 16));
             scroll = GUILayout.BeginScrollView(scroll);
 
+            // 语言 + 面板大小
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < Loc.Names.Length; i++)
+            {
+                bool cur = (int)Loc.Current == i;
+                if (GUILayout.Button((cur ? "● " : "") + Loc.Names[i])) Loc.Set((Loc.Lang)i);
+            }
+            if (GUILayout.Button("A-", GUILayout.Width(34))) uiScale = Mathf.Max(0.5f, uiScale - 0.1f);
+            if (GUILayout.Button("A+", GUILayout.Width(34))) uiScale = Mathf.Min(2.5f, uiScale + 0.1f);
+            GUILayout.EndHorizontal();
+
             GUILayout.Label("<b>HOISTLAB</b>  " + Loc.T("RMB look · WASD move · E/Q up/down · Shift fast"), Rich());
+            GUILayout.BeginHorizontal();
             bool f = GUILayout.Toggle(follow, Loc.T("Camera follows the platform"));
             if (f != follow) SetFollow(f);
+            if (GUILayout.Button(Loc.T("Look at the platform"))) LookAtPlatform();
+            GUILayout.EndHorizontal();
 
             Header(Loc.T("Time"));
             GUILayout.BeginHorizontal();

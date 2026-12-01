@@ -107,6 +107,7 @@ Placed {0} items	Поставлено грузов: {0}
 Stacked {0} × {1}	Сложено {0} × {1}
 RMB look · WASD move · E/Q up/down · Shift fast	ПКМ — обзор · WASD — движение · E/Q — вверх/вниз · Shift — быстрее
 Camera follows the platform	Камера следует за клетью
+Look at the platform	Смотреть на клеть
 Time	Время
 Pause	Пауза
 Step 0.1 s	Шаг 0,1 с
