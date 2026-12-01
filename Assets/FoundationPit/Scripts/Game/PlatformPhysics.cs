@@ -74,7 +74,8 @@ namespace FoundationPit.Game
     {
         public const float Sub = 0.125f;                       // 摆放吸附格
         public const int N = 24;                               // 3 m / 0.125 m
-        public const float MaxStackHeight = 1.8f;              // 叠到头顶为止
+        public const float MaxStackHeight = 2.2f;              // 叠到头顶上一点为止（木板搭在扶手上再往上放）
+        public const int Overhang = 16;                        // 护栏以上最多伸出平台外面 2 m（16 个 0.125 m）；前边（坑壁那面）不能伸
         public const float RailHeight = 1.1f;
         public const int MaxStraps = PlatformCargo.MaxStraps;
         const float Half = WorldLayout.PlatformHalf;
@@ -147,6 +148,16 @@ namespace FoundationPit.Game
             SolidRails = false;
             // 控制台：−X 边中间（PlatformCargo.IsConsoleCell 同一个位置）
             AddStatic("Console", new Vector3(-Half + 0.225f, 0.72f, 0f), new Vector3(0.45f, 1.44f, 1.0f));
+            // 平台上方竖着穿过的东西：伸出去的木板和叠高的货不能压过去（会被挡住）
+            for (int c = 0; c < 4; c++) // 四角吊缆：从吊耳一直往上
+                AddStatic("RopeCorner", new Vector3(Hoist.CornerX[c], 1.1f + 3f, Hoist.CornerZ[c]), new Vector3(0.05f, 6f, 0.05f));
+            for (int sgn = -1; sgn <= 1; sgn += 2) // 稳绳：左右两边中点外侧，从上到下贯穿
+            {
+                AddStatic("RopeGuide", new Vector3(sgn * 1.75f, 3f, 0f), new Vector3(0.04f, 8f, 0.04f));
+                AddStatic("LampPole", new Vector3(sgn * 1.35f, 1.7f, -1.45f), new Vector3(0.06f, 1.2f, 0.06f)); // 后边两角的灯柱
+                AddStatic("LampHead", new Vector3(sgn * 1.35f, 2.35f, -1.4f), new Vector3(0.25f, 0.2f, 0.18f));
+            }
+            AddStatic("RopeCable", new Vector3(-1.4f, 1.6f + 2.4f, -0.3f), new Vector3(0.03f, 4.8f, 0.03f)); // 控制电缆：从控制台顶上往上
 
             // 站在平台上的人（运动学胶囊）：滑过来的货会被人挡住
             var p = new GameObject("PlayerProxy");
@@ -344,7 +355,7 @@ namespace FoundationPit.Game
 
         public static void Footprint(ItemDef def, int rot, out int w, out int d)
         {
-            int sx = def.SizeX * 4, sz = def.SizeZ * 4; // 0.5 m 一格 = 4 个 0.125 m
+            int sx = def.SubSizeX, sz = def.SubSizeZ; // 0.125 m 一格
             w = rot % 2 == 0 ? sx : sz;
             d = rot % 2 == 0 ? sz : sx;
         }
@@ -356,27 +367,41 @@ namespace FoundationPit.Game
         public bool PlacementPose(ItemDef def, int rot, Vector3 aim, out Vector3 pos, out Quaternion rotation, out string why)
         {
             Footprint(def, rot, out int w, out int d);
-            int i0 = Mathf.Clamp(Mathf.RoundToInt((aim.x + Half) / Sub - w * 0.5f), 0, N - w);
-            int j0 = Mathf.Clamp(Mathf.RoundToInt((aim.z + Half) / Sub - d * 0.5f), 0, N - d);
+            // 护栏以上可以伸出平台外面（左右后各 2 m），前边（坑壁 / 停靠平台那面）不能伸
+            int i0 = Mathf.Clamp(Mathf.RoundToInt((aim.x + Half) / Sub - w * 0.5f), -Overhang, N - w + Overhang);
+            int j0 = Mathf.Clamp(Mathf.RoundToInt((aim.z + Half) / Sub - d * 0.5f), -Overhang, N - d);
+            bool inside = i0 >= 0 && i0 + w <= N && j0 >= 0 && j0 + d <= N;
             float cx = -Half + (i0 + w * 0.5f) * Sub, cz = -Half + (j0 + d * 0.5f) * Sub;
             rotation = Quaternion.Euler(0f, rot * 90f, 0f);
             var half = new Vector3(w * Sub * 0.5f - Margin * 2f, 0.004f, d * Sub * 0.5f - Margin * 2f);
             const float top = 3f;
             float baseY = 0f;
             why = null;
-            if (ps.BoxCast(new Vector3(cx, top, cz), half, Vector3.down, out var hit, Quaternion.identity, top + 0.5f, ~0, QueryTriggerInteraction.Ignore))
+            bool rest = ps.BoxCast(new Vector3(cx, top, cz), half, Vector3.down, out var hit, Quaternion.identity, top + 0.5f, ~0, QueryTriggerInteraction.Ignore);
+            if (rest)
             {
                 baseY = top - half.y - hit.distance;
+                string hn = hit.collider.name;
                 if (hit.collider == playerProxy.GetComponent<Collider>()) why = Loc.T("Someone is standing there");
-                else if (statics.Contains(hit.collider) && hit.collider.name != "Deck") why = Loc.T("Can't put it on that");
+                else if (hn.StartsWith("Rope") || hn.StartsWith("Lamp")) why = Loc.T("A rope or the lamp post is in the way");
+                else if (hn == "Console") why = Loc.T("Can't put it on that");
+                // 护栏（扶手、立柱、门）可以当支撑：木板就是搭在扶手上的
             }
             pos = new Vector3(cx, baseY + 0.003f, cz);
             if (why != null) return false;
+            if (!rest) { why = Loc.T("Nothing to rest it on"); return false; }
+            if (!inside && baseY < RailHeight - 0.02f) { why = Loc.T("Outside the platform: only above the rails"); return false; }
             if (baseY + def.Height > MaxStackHeight) { why = Loc.T("Stacked too high"); return false; }
             // 精确重叠：放下以后的盒子（略缩一点）和任何东西都不能相交
             var boxHalf = new Vector3(w * Sub * 0.5f - Margin * 2f, def.Height * 0.5f - 0.004f, d * Sub * 0.5f - Margin * 2f);
             int n = ps.OverlapBox(pos + Vector3.up * (def.Height * 0.5f + 0.002f), boxHalf, overlap, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
-            if (n > 0) { why = Loc.T("No room there"); return false; }
+            if (n > 0)
+            {
+                for (int k = 0; k < n; k++)
+                    if (overlap[k].name.StartsWith("Rope") || overlap[k].name.StartsWith("Lamp")) { why = Loc.T("A rope or the lamp post is in the way"); return false; }
+                why = Loc.T("No room there");
+                return false;
+            }
             return true;
         }
 
@@ -387,10 +412,35 @@ namespace FoundationPit.Game
             var go = new GameObject("Phys_" + def.Id);
             SceneManager.MoveGameObjectToScene(go, scene);
             go.transform.SetPositionAndRotation(pos, rotation);
-            var bc = go.AddComponent<BoxCollider>();
-            bc.size = new Vector3(def.SizeX * 0.5f - Margin * 2f, def.Height, def.SizeZ * 0.5f - Margin * 2f);
-            bc.center = new Vector3(0f, def.Height * 0.5f, 0f);
-            bc.sharedMaterial = MatFor(def);
+            float sx = def.SubSizeX * Sub, sz = def.SubSizeZ * Sub;
+            switch (def.Shape)
+            {
+                case ItemShape.CylinderUpright:
+                case ItemShape.CylinderLying:
+                {
+                    // 圆柱：凸网格碰撞体挂在子物体上（网格以中心为原点、轴沿 y）。立着的能站稳也能被推倒，躺着的会滚
+                    bool lying = def.Shape == ItemShape.CylinderLying;
+                    float r = (lying ? Mathf.Min(sz, def.Height) : Mathf.Min(sx, sz)) * 0.5f - Margin;
+                    float len = lying ? sx - Margin * 2f : def.Height;
+                    var cg = new GameObject("Cyl");
+                    cg.transform.SetParent(go.transform, false);
+                    cg.transform.localPosition = new Vector3(0f, lying ? r : def.Height * 0.5f, 0f);
+                    cg.transform.localRotation = lying ? Quaternion.Euler(0f, 0f, 90f) : Quaternion.identity;
+                    var mc = cg.AddComponent<MeshCollider>();
+                    mc.sharedMesh = MeshKit.Cylinder(r, len, 12);
+                    mc.convex = true;
+                    mc.sharedMaterial = MatFor(def);
+                    break;
+                }
+                default:
+                {
+                    var bc = go.AddComponent<BoxCollider>();
+                    bc.size = new Vector3(sx - Margin * 2f, def.Height, sz - Margin * 2f);
+                    bc.center = new Vector3(0f, def.Height * 0.5f, 0f);
+                    bc.sharedMaterial = MatFor(def);
+                    break;
+                }
+            }
             var rb = go.AddComponent<Rigidbody>();
             rb.mass = def.Mass;
             rb.useGravity = false;                    // 重力自己加（等效重力）
@@ -404,13 +454,49 @@ namespace FoundationPit.Game
             go.GetComponent<CargoBodyTag>().Sys = this;
             c.Body = rb;
 
-            var size = new Vector3(def.SizeX * 0.5f, def.Height, def.SizeZ * 0.5f);
-            var vis = Models.Spawn(def.Id, view, pos, rotation, size * 0.94f, ItemColors.For(def));
-            c.Visual = vis.transform;
+            c.Visual = BuildVisual(def, pos, rotation);
             Items.Add(c);
             Physics.SyncTransforms(); // 同一帧里接着放下一件时，射线 / 重叠检测要看得见这件
             return c;
         }
+
+        /// <summary>货的画面：有模型用模型（尺寸和刚体一致的旧货），新的小件 / 木板 / 圆柱用代码拼。</summary>
+        Transform BuildVisual(ItemDef def, Vector3 pos, Quaternion rotation)
+        {
+            float sx = def.SubSizeX * Sub, sz = def.SubSizeZ * Sub;
+            var col = ItemColors.For(def);
+            if (def.Shape == ItemShape.Box && def.SubX == 0 && Models.Has(def.Id))
+                return Models.Spawn(def.Id, view, pos, rotation, new Vector3(sx, def.Height, sz) * 0.94f, col).transform;
+            var root = new GameObject("Item_" + def.Id).transform;
+            root.SetParent(view, false);
+            root.localPosition = pos;
+            root.localRotation = rotation;
+            var m = Mats.Solid(col);
+            switch (def.Shape)
+            {
+                case ItemShape.CylinderUpright:
+                {
+                    float r = Mathf.Min(sx, sz) * 0.5f - Margin;
+                    MeshKit.Make("body", MeshKit.Cylinder(r, def.Height, 12), m, root, new Vector3(0f, def.Height * 0.5f, 0f), Quaternion.identity);
+                    // 一圈深色的箍，看得出在转
+                    MeshKit.Make("band", MeshKit.Cylinder(r + 0.004f, 0.03f, 12), Mats.Solid(Dark(col, 0.6f)), root, new Vector3(0f, def.Height * 0.7f, 0f), Quaternion.identity);
+                    break;
+                }
+                case ItemShape.CylinderLying:
+                {
+                    float r = Mathf.Min(sz, def.Height) * 0.5f - Margin;
+                    MeshKit.Make("body", MeshKit.Cylinder(r, sx - Margin * 2f, 10), m, root, new Vector3(0f, r, 0f), Quaternion.Euler(0f, 0f, 90f));
+                    MeshKit.MakeBox("stripe", new Vector3(sx * 0.9f, 0.01f, 0.012f), Mats.Solid(Dark(col, 0.55f)), root, new Vector3(0f, r * 2f, 0f), false);
+                    break;
+                }
+                default:
+                    MeshKit.MakeBox("body", new Vector3(sx, def.Height, sz) * 0.97f, m, root, new Vector3(0f, def.Height * 0.5f, 0f), false);
+                    break;
+            }
+            return root;
+        }
+
+        static Color Dark(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, 1f);
 
         PhysMat MatFor(ItemDef def)
         {
@@ -444,7 +530,7 @@ namespace FoundationPit.Game
         {
             cargo = null;
             if (!ps.Raycast(origin, dir, out hit, maxDist, ~0, QueryTriggerInteraction.Ignore)) return false;
-            var tag = hit.collider.GetComponent<CargoBodyTag>();
+            var tag = hit.collider.GetComponentInParent<CargoBodyTag>();
             if (tag != null) cargo = tag.Owner;
             return true;
         }
@@ -512,7 +598,7 @@ namespace FoundationPit.Game
             }
         }
 
-        static Bounds BoundsOf(PhysCargo c) => c.Body.GetComponent<Collider>().bounds;
+        static Bounds BoundsOf(PhysCargo c) => c.Body.GetComponentInChildren<Collider>().bounds;
 
         // ---------------- 汇总给 Hoist ----------------
 
@@ -710,6 +796,17 @@ namespace FoundationPit.Game
                 case "ration_crate": return new Color(0.55f, 0.45f, 0.3f);
                 case "med_box": return new Color(0.75f, 0.75f, 0.7f);
                 case "child_bed": return new Color(0.35f, 0.42f, 0.5f);
+                case "board":
+                case "long_board": return new Color(0.55f, 0.42f, 0.27f);
+                case "sandbag": return new Color(0.52f, 0.48f, 0.36f);
+                case "steel_pipe": return new Color(0.4f, 0.42f, 0.44f);
+                case "gas_cylinder": return new Color(0.25f, 0.4f, 0.6f);
+                case "oil_drum": return new Color(0.5f, 0.2f, 0.15f);
+                case "tinned_food": return new Color(0.7f, 0.68f, 0.6f);
+                case "brass_valve": return new Color(0.72f, 0.58f, 0.25f);
+                case "firebricks": return new Color(0.62f, 0.35f, 0.25f);
+                case "mine_lamp": return new Color(0.85f, 0.8f, 0.4f);
+                case "typewriter": return new Color(0.2f, 0.22f, 0.22f);
                 default: return new Color(0.45f, 0.45f, 0.42f);
             }
         }

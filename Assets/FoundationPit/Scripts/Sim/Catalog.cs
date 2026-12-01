@@ -2,9 +2,16 @@ using System.Collections.Generic;
 
 namespace FoundationPit.Sim
 {
-    /// <summary>一种货物。占格是 0.5 m 的大格（不转时 x × z）。</summary>
+    /// <summary>形状：盒子、立着的圆柱（桶、气瓶）、躺着的圆柱（管子，轴沿 x，会滚）。</summary>
+    public enum ItemShape { Box, CylinderUpright, CylinderLying }
+
+    /// <summary>一种货物。占格是 0.5 m 的大格（不转时 x × z）；刚体平台用 0.125 m 的小格（SubX / SubZ，0 = 大格 × 4）。</summary>
     public sealed class ItemDef
     {
+        public int SubX, SubZ;    // 0.125 m 一格的占地（刚体平台 / HoistLab 用）；0 = SizeX × 4
+        public ItemShape Shape;
+        public int SubSizeX => SubX > 0 ? SubX : SizeX * 4;
+        public int SubSizeZ => SubZ > 0 ? SubZ : SizeZ * 4;
         public string Id;
         public string Name;       // 游戏内文字（英文）
         public int SizeX = 1, SizeZ = 1;
@@ -43,6 +50,19 @@ namespace FoundationPit.Sim
             new ItemDef { Id = "ration_crate", Name = "Ration crate", SizeX = 1, SizeZ = 1, Height = 0.3f, Mass = 15f, Friction = 0.5f, Coupons = 6, Cash = 2 },
             new ItemDef { Id = "med_box", Name = "Medicine box", SizeX = 1, SizeZ = 1, Height = 0.25f, Mass = 6f, Friction = 0.35f, Coupons = 10, Cash = 3 },
             new ItemDef { Id = "child_bed", Name = "Child's iron bed", SizeX = 2, SizeZ = 1, Height = 0.8f, Mass = 25f, Friction = 0.45f, Coupons = 9, Cash = 4 },
+            // ---- 2026-12-01：刚体平台 / HoistLab 用的一批（0.125 m 小格；旧的离散网格按 SizeX / SizeZ 向上取整） ----
+            // 延伸用的木板：搭在扶手上、伸出平台外面（护栏以上随便伸，坑壁那面不行）。长木板 3.5 m，比平台宽，能架在左右两边的扶手上
+            new ItemDef { Id = "board", Name = "Board", SizeX = 4, SizeZ = 1, SubX = 16, SubZ = 2, Height = 0.05f, Mass = 9f, Friction = 0.55f, Coupons = 1, Cash = 0 },
+            new ItemDef { Id = "long_board", Name = "Long board", SizeX = 7, SizeZ = 1, SubX = 28, SubZ = 2, Height = 0.05f, Mass = 15f, Friction = 0.55f, Coupons = 1, Cash = 0 },
+            new ItemDef { Id = "sandbag", Name = "Sandbag", SizeX = 1, SizeZ = 1, SubX = 4, SubZ = 2, Height = 0.2f, Mass = 25f, Friction = 0.8f, Coupons = 0, Cash = 0 },
+            new ItemDef { Id = "steel_pipe", Name = "Steel pipe", SizeX = 4, SizeZ = 1, SubX = 16, SubZ = 1, Height = 0.125f, Mass = 14f, Friction = 0.25f, Shape = ItemShape.CylinderLying, Coupons = 1, Cash = 5 },
+            new ItemDef { Id = "gas_cylinder", Name = "Gas cylinder", SizeX = 1, SizeZ = 1, SubX = 2, SubZ = 2, Height = 0.9f, Mass = 32f, Friction = 0.3f, Shape = ItemShape.CylinderUpright, Coupons = 4, Cash = 12 },
+            new ItemDef { Id = "oil_drum", Name = "Oil drum", SizeX = 1, SizeZ = 1, SubX = 4, SubZ = 4, Height = 0.8f, Mass = 55f, Friction = 0.3f, Shape = ItemShape.CylinderUpright, Coupons = 5, Cash = 10 },
+            new ItemDef { Id = "tinned_food", Name = "Tinned food", SizeX = 1, SizeZ = 1, SubX = 2, SubZ = 2, Height = 0.25f, Mass = 5f, Friction = 0.4f, Coupons = 3, Cash = 1 },
+            new ItemDef { Id = "brass_valve", Name = "Brass valve", SizeX = 1, SizeZ = 1, SubX = 2, SubZ = 2, Height = 0.25f, Mass = 7f, Friction = 0.3f, Coupons = 1, Cash = 9 },
+            new ItemDef { Id = "firebricks", Name = "Firebricks", SizeX = 1, SizeZ = 1, SubX = 2, SubZ = 4, Height = 0.25f, Mass = 18f, Friction = 0.65f, Coupons = 4, Cash = 1 },
+            new ItemDef { Id = "mine_lamp", Name = "Miner's lamp", SizeX = 1, SizeZ = 1, SubX = 2, SubZ = 2, Height = 0.3f, Mass = 2f, Friction = 0.4f, Fragile = true, Coupons = 2, Cash = 6 },
+            new ItemDef { Id = "typewriter", Name = "Typewriter", SizeX = 1, SizeZ = 1, SubX = 4, SubZ = 2, Height = 0.25f, Mass = 11f, Friction = 0.45f, Fragile = true, Coupons = 1, Cash = 25 },
         };
 
         static Dictionary<string, ItemDef> byId;

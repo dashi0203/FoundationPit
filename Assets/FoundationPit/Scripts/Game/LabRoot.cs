@@ -366,6 +366,21 @@ namespace FoundationPit.Game
             Log(Loc.F("Placed {0} items", placed));
         }
 
+        /// <summary>示范：一块长木板架在左右扶手上（伸出平台两边各 0.25 m），上面放几件货，一件放在伸出去的那头。</summary>
+        void BoardShelf()
+        {
+            var board = ItemCatalog.Get("long_board");
+            if (!phys.PlacementPose(board, 0, new Vector3(0f, 1.2f, -0.75f), out var pos, out var q, out string why)) { Log(why); return; }
+            phys.Spawn(board, pos, q);
+            int placed = 0;
+            foreach (var (id, x) in new[] { ("crate", -1.0f), ("tinned_food", 0.1f), ("typewriter", 0.8f), ("brass_valve", 1.55f) })
+            {
+                var def = ItemCatalog.Get(id);
+                if (phys.PlacementPose(def, 0, new Vector3(x, 1.3f, -0.75f), out var p2, out var q2, out _)) { phys.Spawn(def, p2, q2); placed++; }
+            }
+            Log(Loc.F("Board shelf: {0} items on it", placed));
+        }
+
         void Tower(string id, int count)
         {
             var def = ItemCatalog.Get(id);
@@ -477,11 +492,12 @@ namespace FoundationPit.Game
             foreach (var def in ItemCatalog.All)
             {
                 bool on = selected == def;
-                if (GUILayout.Toggle(on, $"{Loc.T(def.Name)}  {def.SizeX}×{def.SizeZ}  {def.Height:F2} m  {def.Mass:F0} kg  μ {def.Friction:F2}") && !on) selected = def;
+                if (GUILayout.Toggle(on, $"{Loc.T(def.Name)}  {def.SubSizeX * 0.125f:0.###}×{def.SubSizeZ * 0.125f:0.###}×{def.Height:0.###} m  {def.Mass:F0} kg  μ {def.Friction:F2}") && !on) selected = def;
             }
             GUILayout.Label(Loc.F("Rotation: {0}°", rot * 90));
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(Loc.T("Random load"))) RandomLoad(6);
+            if (GUILayout.Button(Loc.T("Random load"))) RandomLoad(12);
+            if (GUILayout.Button(Loc.T("Board shelf"))) BoardShelf();
             if (GUILayout.Button(Loc.T("Crate tower"))) Tower("crate", 4);
             if (GUILayout.Button(Loc.T("Clear"))) phys.Clear();
             GUILayout.EndHorizontal();

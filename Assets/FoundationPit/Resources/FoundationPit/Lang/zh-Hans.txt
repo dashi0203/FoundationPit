@@ -109,6 +109,7 @@ strapped	已绑
 asleep	静止
 Removed {0}	删掉了{0}
 Placed {0} items	放了 {0} 件货
+Board shelf: {0} items on it	木板架：上面放了 {0} 件
 Stacked {0} × {1}	叠了 {0} 个{1}
 RMB look · WASD move · E/Q up/down · Shift fast	按住右键转视角 · WASD 移动 · E/Q 上下 · Shift 加速
 Camera follows the platform	镜头跟着平台走
@@ -152,13 +153,17 @@ LMB place · R rotate · X delete · F strap (whole stack)	左键放下 · R 转
 (none — just look)	（不放，只看）
 Rotation: {0}°	朝向：{0}°
 Random load	随机装一车
+Board shelf	木板架（示范）
 Crate tower	叠一摞周转箱
 Clear	清空
 Readout	读数
 Teleported to {0} m	瞬移到 {0} m
 Sold {0} for ${1}	{0} 卖了 ${1}
 Someone is standing there	有人站在那儿
+A rope or the lamp post is in the way	会碰到钢缆或灯柱
 Can't put it on that	不能放在那上面
+Nothing to rest it on	下面没有能搭的地方
+Outside the platform: only above the rails	平台外面：只能在护栏以上
 Stacked too high	叠得太高了
 No room there	那里放不下
 Parts tote	零件周转箱
@@ -169,6 +174,17 @@ Copper cable spool	铜缆盘
 Ration crate	口粮箱
 Medicine box	药品箱
 Child's iron bed	儿童铁床
+Board	木板
+Long board	长木板
+Sandbag	沙袋
+Steel pipe	钢管
+Gas cylinder	气瓶
+Oil drum	油桶
+Tinned food	罐头
+Brass valve	黄铜阀门
+Firebricks	耐火砖
+Miner's lamp	矿灯
+Typewriter	打字机
 front-left (1)	左前（1 号）
 front-right (2)	右前（2 号）
 rear-right (3)	右后（3 号）
