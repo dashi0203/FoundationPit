@@ -104,7 +104,7 @@ namespace FoundationPit.Game
             AddCollider(Platform, "RailFrontL", new Vector3(1f, 1.1f, 0.06f), new Vector3(1f, 0.55f, 1.5f), invisible);
             AddCollider(Platform, "RailFrontR", new Vector3(1f, 1.1f, 0.06f), new Vector3(-1f, 0.55f, 1.5f), invisible);
 
-            // 护栏门：铰链在 x = +0.5，往平台里面转 90° 打开
+            // 护栏门：铰链在 x = +0.5，往外（停靠平台那边）转 90° 打开，不占甲板；碰撞体一直开着（开着也能对准它关上）
             Gate = new GameObject("Gate").transform;
             Gate.SetParent(Platform, false);
             Gate.localPosition = new Vector3(0.5f, 0f, 1.5f);
@@ -283,7 +283,7 @@ namespace FoundationPit.Game
         public void SetGate(bool open)
         {
             cargo.GateOpen = open;
-            gateCollider.enabled = !open;
+            gateCollider.enabled = true; // 以前开门时关掉碰撞体，结果准星打不到门、关不上（2026-12-01 修）
         }
 
         public void Update(float dt, float time)
@@ -293,7 +293,7 @@ namespace FoundationPit.Game
             Platform.position = new Vector3(WorldLayout.HoistX + sx, -hoist.Depth, WorldLayout.HoistZ + sz);
             Platform.rotation = Quaternion.Euler(Mathf.Atan(hoist.TiltZ) * Mathf.Rad2Deg, 0f, -Mathf.Atan(hoist.TiltX) * Mathf.Rad2Deg);
 
-            gateAngle = Mathf.MoveTowards(gateAngle, cargo.GateOpen ? -90f : 0f, dt * 220f);
+            gateAngle = Mathf.MoveTowards(gateAngle, cargo.GateOpen ? 90f : 0f, dt * 220f); // + = 往外开
             Gate.localRotation = Quaternion.Euler(0f, gateAngle, 0f);
 
             // 稳绳：有导向时从井架经过平台的导向套折一下再到井底重锤；断开导向（开发者菜单）时笔直
