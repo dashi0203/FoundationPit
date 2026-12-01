@@ -96,7 +96,57 @@ Aim at a control to work it	准星对准控件才能操作
 Step closer — your hand can't reach it from here	再走近一点——手够不着
 Sealed blast door	封死的防爆门
 It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.	纹丝不动。门缝里漏出暖风。门后面什么地方，有一台收音机在响。
+HoistLab ready. Pick an item on the left, aim at the deck, LMB to place.	HoistLab 准备好了。在左边选一种货，对准甲板，左键放下。
+Bump {0} m/s ({1} g)	撞了一下 {0} m/s（{1} g）
+{0} damaged {1}%	{0}损坏 {1}%
+{0} fell off the platform	{0}掉出了平台
+strapped	已绑
+asleep	静止
+Removed {0}	删掉了{0}
+Placed {0} items	放了 {0} 件货
+Stacked {0} × {1}	叠了 {0} 个{1}
+RMB look · WASD move · E/Q up/down · Shift fast	按住右键转视角 · WASD 移动 · E/Q 上下 · Shift 加速
+Camera follows the platform	镜头跟着平台走
+Time	时间
+Pause	暂停
+Step 0.1 s	单步 0.1 s
+Time scale	时间流速
+Hoist	提升机
+Reset	复位
+Wheel up	手轮往上
+Wheel down	手轮往下
+Teleport depth (m)	瞬移到深度（m）
+Teleport	瞬移
+Top station	顶站
+Vent 50 m	风巷 50 m
+Snap rope	断缆
+Repair	修好
+Ice hit (random corner)	落冰砸一下（随机一角）
+Guide ropes	稳绳导向
+Wind	风
+Surface wind (m/s)	地面风速（m/s）
+Blowing towards (°, 0 = the wall)	风吹去的方向（°，0 = 吹向坑壁）
+Gustiness	阵风
+Vent draught (0 = cold night, 1 = warm afternoon)	风巷的风（0 = 冷的夜里，1 = 暖的下午）
+Deck	甲板
+Frost (slippery)	结霜（变滑）
+Gate: {0}  (G)	护栏门：{0}（G）
+open	开着
+closed	关着
+Cargo	货物
+LMB place · R rotate · X delete · F strap (whole stack)	左键放下 · R 转 90° · X 删掉 · F 绑带（整堆）
+(none — just look)	（不放，只看）
+Rotation: {0}°	朝向：{0}°
+Random load	随机装一车
+Crate tower	叠一摞周转箱
+Clear	清空
+Readout	读数
+Teleported to {0} m	瞬移到 {0} m
 Sold {0} for ${1}	{0} 卖了 ${1}
+Someone is standing there	有人站在那儿
+Can't put it on that	不能放在那上面
+Stacked too high	叠得太高了
+No room there	那里放不下
 Parts tote	零件周转箱
 Bench lathe	台式车床
 Cast-iron radiator	铸铁暖气片

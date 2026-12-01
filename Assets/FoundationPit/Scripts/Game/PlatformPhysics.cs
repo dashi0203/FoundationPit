@@ -1,0 +1,557 @@
+using System.Collections.Generic;
+using FoundationPit.Sim;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+#if UNITY_2023_1_OR_NEWER
+using PhysMat = UnityEngine.PhysicsMaterial;
+using PhysMatCombine = UnityEngine.PhysicsMaterialCombine;
+#else
+using PhysMat = UnityEngine.PhysicMaterial;
+using PhysMatCombine = UnityEngine.PhysicMaterialCombine;
+#endif
+
+namespace FoundationPit.Game
+{
+    /// <summary>平台上的一件刚体货。</summary>
+    public sealed class PhysCargo
+    {
+        public int Uid;
+        public ItemDef Def;
+        public float Damage;
+        public int StrapGroup = -1;     // ≥ 0 = 被一条绑带锁在甲板上（和同一堆的货一起）
+        public int Rot;                 // 放下时的 90° 档（只用来记，之后怎么转由物理决定）
+        public Rigidbody Body;          // 在局部物理场景里
+        public Transform Visual;        // 在主场景里，挂在平台下面，每帧拷贝 Body 的姿态
+        public GameObject StrapMark;
+        internal bool wasSleeping;
+        internal Vector3 gAtSleep;
+        public bool Strapped => StrapGroup >= 0;
+    }
+
+    public enum PhysEventKind { Hit, Damaged, FellOut }
+
+    public struct PhysEvent
+    {
+        public PhysEventKind Kind;
+        public PhysCargo Cargo;
+        public float Amount;            // Hit：冲量（N·s）；Damaged：这次的损坏
+        public Vector3 Local;           // 平台局部坐标
+    }
+
+    /// <summary>挂在局部物理场景里的刚体上，把碰撞交回 PlatformPhysics。</summary>
+    public sealed class CargoBodyTag : MonoBehaviour
+    {
+        public PhysCargo Owner;
+        public PlatformPhysics Sys;
+        void OnCollisionEnter(Collision c) => Sys?.OnHit(Owner, c);
+    }
+
+    /// <summary>
+    /// 平台上的货：真实刚体，在一个**独立的局部物理场景**里模拟（2026-12-01 用户定，取代"网格是唯一真实的状态"）。
+    ///  - 局部场景的坐标 = 平台局部坐标：甲板、护栏、门、控制台在这里永远不动，平台怎么动都不会抖、不会穿模；
+    ///  - 平台的运动换成"等效重力"加在每件货上：g_eff = R⁻¹ · (g − a_平台)，再加转动带来的惯性力
+    ///    （−ω̇×r − ω×(ω×r) − 2ω×v）；倾斜、竖直弹跳、横向晃动、撞停靠平台的冲击全在里面；
+    ///  - 放：拿在手里时按 0.125 m 网格吸附、转 90°，可以叠在别的货顶上；落点用精确重叠检测；松手的那一刻变成刚体，
+    ///    之后不会自动吸回网格；
+    ///  - 绑带：把一件货和压在它上面的那一堆锁在甲板上（一条带子一堆），解开就恢复自由；
+    ///  - 结霜（Frost 0..1）：甲板和货的摩擦变小，暴风雪天没绑的货会溜；
+    ///  - 撞击：货砸到甲板 / 护栏的冲量交给 Hoist（弹跳、倾斜、表盘冲击）；易碎货按自己受到的冲击损坏；
+    ///  - 停稳了的货睡着以后，只要等效重力没明显变化就不再加力（省事、也不会慢慢蠕动）。
+    /// 主场景里只有画面（挂在平台下面）；游戏里接入时，主场景还要给货加碰撞体（人能站上去、挡人）。
+    /// </summary>
+    public sealed class PlatformPhysics
+    {
+        public const float Sub = 0.125f;                       // 摆放吸附格
+        public const int N = 24;                               // 3 m / 0.125 m
+        public const float MaxStackHeight = 1.8f;              // 叠到头顶为止
+        public const float RailHeight = 1.1f;
+        public const int MaxStraps = PlatformCargo.MaxStraps;
+        const float Half = WorldLayout.PlatformHalf;
+        const float Margin = 0.006f;                           // 碰撞盒比吸附格每边小一点，挨着放不会互相挤
+
+        readonly Scene scene;
+        readonly PhysicsScene ps;
+        readonly Transform view;                               // 主场景里的平台（画面挂在它下面）
+        readonly GameObject staticRoot;
+        readonly Collider gateCol;
+        readonly Rigidbody playerProxy;
+        readonly PhysMat deckMat;
+        readonly Dictionary<ItemDef, PhysMat> itemMats = new Dictionary<ItemDef, PhysMat>();
+        readonly HashSet<Collider> statics = new HashSet<Collider>();
+        public readonly List<PhysCargo> Items = new List<PhysCargo>();
+        public readonly List<PhysEvent> Events = new List<PhysEvent>();
+        readonly Collider[] overlap = new Collider[16];
+        int nextUid = 1, nextStrap = 1;
+        Quaternion prevRot = Quaternion.identity;
+        Vector3 prevOmega;
+        bool hasPrev;
+        float frost;
+
+        /// <summary>上一步的等效重力（平台局部坐标，m/s²）。</summary>
+        public Vector3 GEff { get; private set; } = new Vector3(0f, -Hoist.G, 0f);
+
+        public PlatformPhysics(Transform platformView, string sceneName = "PlatformPhysics")
+        {
+            view = platformView;
+            scene = SceneManager.CreateScene(sceneName + "_" + Random.Range(0, 1 << 30), new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+            ps = scene.GetPhysicsScene();
+
+            deckMat = NewMat("Deck", 1f);
+            staticRoot = new GameObject("PlatformStatic");
+            SceneManager.MoveGameObjectToScene(staticRoot, scene);
+            // 甲板（上表面 y = 0）
+            AddStatic("Deck", new Vector3(0f, -0.125f, 0f), new Vector3(2f * Half + 0.2f, 0.25f, 2f * Half + 0.2f));
+            // 护栏：内表面正好在 ±1.5（吸附格贴边也不会和护栏挤）
+            const float t = 0.06f, h = RailHeight;
+            AddStatic("RailBack", new Vector3(0f, h * 0.5f, -Half - t * 0.5f), new Vector3(2f * Half + 2f * t, h, t));
+            AddStatic("RailLeft", new Vector3(Half + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, 2f * Half + 2f * t));
+            AddStatic("RailRight", new Vector3(-Half - t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, 2f * Half + 2f * t));
+            AddStatic("RailFrontL", new Vector3(1f + t * 0.5f, h * 0.5f, Half + t * 0.5f), new Vector3(1f + t, h, t));
+            AddStatic("RailFrontR", new Vector3(-1f - t * 0.5f, h * 0.5f, Half + t * 0.5f), new Vector3(1f + t, h, t));
+            gateCol = AddStatic("Gate", new Vector3(0f, h * 0.5f, Half + t * 0.5f), new Vector3(1f, h, t));
+            // 控制台：−X 边中间（PlatformCargo.IsConsoleCell 同一个位置）
+            AddStatic("Console", new Vector3(-Half + 0.225f, 0.72f, 0f), new Vector3(0.45f, 1.44f, 1.0f));
+
+            // 站在平台上的人（运动学胶囊）：滑过来的货会被人挡住
+            var p = new GameObject("PlayerProxy");
+            SceneManager.MoveGameObjectToScene(p, scene);
+            var cap = p.AddComponent<CapsuleCollider>();
+            cap.radius = 0.3f;
+            cap.height = 1.8f;
+            cap.center = new Vector3(0f, 0.9f, 0f);
+            playerProxy = p.AddComponent<Rigidbody>();
+            playerProxy.isKinematic = true;
+            playerProxy.position = new Vector3(0f, -50f, 0f);
+        }
+
+        Collider AddStatic(string name, Vector3 center, Vector3 size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(staticRoot.transform, false);
+            go.transform.localPosition = center;
+            var bc = go.AddComponent<BoxCollider>();
+            bc.size = size;
+            bc.sharedMaterial = deckMat;
+            statics.Add(bc);
+            return bc;
+        }
+
+        static PhysMat NewMat(string name, float mu)
+        {
+            return new PhysMat(name)
+            {
+                staticFriction = mu,
+                dynamicFriction = mu * 0.85f,
+                bounciness = 0.05f,
+                frictionCombine = PhysMatCombine.Minimum,
+                bounceCombine = PhysMatCombine.Minimum,
+            };
+        }
+
+        // ---------------- 状态 ----------------
+
+        public bool GateOpen
+        {
+            get => !gateCol.enabled;
+            set => gateCol.enabled = !value;
+        }
+
+        /// <summary>甲板结霜 0..1：摩擦系数乘 1 → 0.45（铜缆盘 0.30 → 0.14）。</summary>
+        public float Frost
+        {
+            get => frost;
+            set
+            {
+                frost = Mathf.Clamp01(value);
+                float k = FrictionScale;
+                deckMat.staticFriction = k;
+                deckMat.dynamicFriction = k * 0.85f;
+                foreach (var kv in itemMats)
+                {
+                    kv.Value.staticFriction = kv.Key.Friction * k;
+                    kv.Value.dynamicFriction = kv.Key.Friction * k * 0.85f;
+                }
+            }
+        }
+
+        public float FrictionScale => Mathf.Lerp(1f, 0.45f, frost);
+
+        public int StrapsUsed
+        {
+            get
+            {
+                var groups = new HashSet<int>();
+                foreach (var c in Items) if (c.StrapGroup >= 0) groups.Add(c.StrapGroup);
+                return groups.Count;
+            }
+        }
+
+        /// <summary>站在平台上的人（平台局部坐标）；不在平台上传 null。</summary>
+        public void SetPlayer(Vector3? local)
+        {
+            playerProxy.MovePosition(local ?? new Vector3(0f, -50f, 0f));
+        }
+
+        // ---------------- 放 / 拿 ----------------
+
+        public static void Footprint(ItemDef def, int rot, out int w, out int d)
+        {
+            int sx = def.SizeX * 4, sz = def.SizeZ * 4; // 0.5 m 一格 = 4 个 0.125 m
+            w = rot % 2 == 0 ? sx : sz;
+            d = rot % 2 == 0 ? sz : sx;
+        }
+
+        /// <summary>
+        /// 拿着货对准平台（aim = 平台局部坐标里准星打中的点）：吸附到 0.125 m 网格，往下找落脚面（甲板或别的货的顶），
+        /// 检查会不会撞到别的东西。pos = 放下以后底面中心，rotation = 90° 档。返回 false 时 pos 仍然给出（画红色线框）。
+        /// </summary>
+        public bool PlacementPose(ItemDef def, int rot, Vector3 aim, out Vector3 pos, out Quaternion rotation, out string why)
+        {
+            Footprint(def, rot, out int w, out int d);
+            int i0 = Mathf.Clamp(Mathf.RoundToInt((aim.x + Half) / Sub - w * 0.5f), 0, N - w);
+            int j0 = Mathf.Clamp(Mathf.RoundToInt((aim.z + Half) / Sub - d * 0.5f), 0, N - d);
+            float cx = -Half + (i0 + w * 0.5f) * Sub, cz = -Half + (j0 + d * 0.5f) * Sub;
+            rotation = Quaternion.Euler(0f, rot * 90f, 0f);
+            var half = new Vector3(w * Sub * 0.5f - Margin * 2f, 0.004f, d * Sub * 0.5f - Margin * 2f);
+            const float top = 3f;
+            float baseY = 0f;
+            why = null;
+            if (ps.BoxCast(new Vector3(cx, top, cz), half, Vector3.down, out var hit, Quaternion.identity, top + 0.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                baseY = top - half.y - hit.distance;
+                if (hit.collider == playerProxy.GetComponent<Collider>()) why = Loc.T("Someone is standing there");
+                else if (statics.Contains(hit.collider) && hit.collider.name != "Deck") why = Loc.T("Can't put it on that");
+            }
+            pos = new Vector3(cx, baseY + 0.003f, cz);
+            if (why != null) return false;
+            if (baseY + def.Height > MaxStackHeight) { why = Loc.T("Stacked too high"); return false; }
+            // 精确重叠：放下以后的盒子（略缩一点）和任何东西都不能相交
+            var boxHalf = new Vector3(w * Sub * 0.5f - Margin * 2f, def.Height * 0.5f - 0.004f, d * Sub * 0.5f - Margin * 2f);
+            int n = ps.OverlapBox(pos + Vector3.up * (def.Height * 0.5f + 0.002f), boxHalf, overlap, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            if (n > 0) { why = Loc.T("No room there"); return false; }
+            return true;
+        }
+
+        /// <summary>在平台局部坐标生成一件刚体货（放下、刷出来、从地上推 / 掉上来都走这里）。</summary>
+        public PhysCargo Spawn(ItemDef def, Vector3 pos, Quaternion rotation, float damage = 0f, Vector3 velocity = default, int rot = 0)
+        {
+            var c = new PhysCargo { Uid = nextUid++, Def = def, Damage = damage, Rot = rot };
+            var go = new GameObject("Phys_" + def.Id);
+            SceneManager.MoveGameObjectToScene(go, scene);
+            go.transform.SetPositionAndRotation(pos, rotation);
+            var bc = go.AddComponent<BoxCollider>();
+            bc.size = new Vector3(def.SizeX * 0.5f - Margin * 2f, def.Height, def.SizeZ * 0.5f - Margin * 2f);
+            bc.center = new Vector3(0f, def.Height * 0.5f, 0f);
+            bc.sharedMaterial = MatFor(def);
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = def.Mass;
+            rb.useGravity = false;                    // 重力自己加（等效重力）
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative; // 绑带时会切成运动学，Speculative 两种都支持
+            rb.solverIterations = 12;                 // 叠放更稳
+            rb.maxDepenetrationVelocity = 1.5f;       // 万一挤在一起，慢慢分开，不弹飞
+            SetVelocity(rb, velocity);
+            rb.position = pos;
+            rb.rotation = rotation;
+            go.AddComponent<CargoBodyTag>().Owner = c;
+            go.GetComponent<CargoBodyTag>().Sys = this;
+            c.Body = rb;
+
+            var size = new Vector3(def.SizeX * 0.5f, def.Height, def.SizeZ * 0.5f);
+            var vis = Models.Spawn(def.Id, view, pos, rotation, size * 0.94f, ItemColors.For(def));
+            c.Visual = vis.transform;
+            Items.Add(c);
+            return c;
+        }
+
+        PhysMat MatFor(ItemDef def)
+        {
+            if (!itemMats.TryGetValue(def, out var m))
+            {
+                m = NewMat(def.Id, def.Friction * FrictionScale);
+                itemMats[def] = m;
+            }
+            return m;
+        }
+
+        /// <summary>拿走一件（拿到手上 / 删掉）。返回它的画面（调用方决定销毁还是接着用）。</summary>
+        public Transform Remove(PhysCargo c, bool destroyVisual = true)
+        {
+            if (c.Strapped) ReleaseStrap(c.StrapGroup);
+            Items.Remove(c);
+            if (c.Body != null) Object.Destroy(c.Body.gameObject);
+            if (c.StrapMark != null) Object.Destroy(c.StrapMark);
+            var v = c.Visual;
+            if (destroyVisual && v != null) Object.Destroy(v.gameObject);
+            return v;
+        }
+
+        public void Clear()
+        {
+            for (int k = Items.Count - 1; k >= 0; k--) Remove(Items[k]);
+        }
+
+        /// <summary>在平台局部坐标里打射线（准星）：打中货返回货，打中甲板 / 护栏返回 null（hit 照样给）。</summary>
+        public bool Raycast(Vector3 origin, Vector3 dir, float maxDist, out RaycastHit hit, out PhysCargo cargo)
+        {
+            cargo = null;
+            if (!ps.Raycast(origin, dir, out hit, maxDist, ~0, QueryTriggerInteraction.Ignore)) return false;
+            var tag = hit.collider.GetComponent<CargoBodyTag>();
+            if (tag != null) cargo = tag.Owner;
+            return true;
+        }
+
+        /// <summary>推（以后人推重货用）：把水平速度推到 desired（平台局部），不往回拉。</summary>
+        public void Push(PhysCargo c, Vector3 desired)
+        {
+            if (c.Strapped || c.Body == null) return;
+            c.Body.WakeUp();
+            var v = GetVelocity(c.Body);
+            desired.y = v.y;
+            SetVelocity(c.Body, Vector3.MoveTowards(v, desired, 0.5f));
+        }
+
+        // ---------------- 绑带 ----------------
+
+        /// <summary>绑 / 解：绑的时候把压在这件货上面的整堆一起锁住（一条带子）。返回 false = 带子用完了。</summary>
+        public bool ToggleStrap(PhysCargo c)
+        {
+            if (c.Strapped) { ReleaseStrap(c.StrapGroup); return true; }
+            if (StrapsUsed >= MaxStraps) return false;
+            int g = nextStrap++;
+            var stack = new List<PhysCargo> { c };
+            // 往上找：投影和下面那件重叠、底面在它顶面附近的，一层一层加进来
+            for (int k = 0; k < stack.Count; k++)
+            {
+                var b = BoundsOf(stack[k]);
+                foreach (var o in Items)
+                {
+                    if (stack.Contains(o) || o.Strapped) continue;
+                    var ob = BoundsOf(o);
+                    bool overlapXZ = ob.min.x < b.max.x - 0.02f && ob.max.x > b.min.x + 0.02f && ob.min.z < b.max.z - 0.02f && ob.max.z > b.min.z + 0.02f;
+                    if (overlapXZ && ob.min.y > b.max.y - 0.08f && ob.min.y < b.max.y + 0.08f) stack.Add(o);
+                }
+            }
+            foreach (var s in stack)
+            {
+                s.StrapGroup = g;
+                SetVelocity(s.Body, Vector3.zero);
+                s.Body.angularVelocity = Vector3.zero;
+                s.Body.isKinematic = true;
+            }
+            // 画一条黄带子：从这堆最高处绕下来（挂在最底下那件的画面上）
+            var top = BoundsOf(c);
+            foreach (var s in stack) top.Encapsulate(BoundsOf(s));
+            var mark = new GameObject("Strap");
+            mark.transform.SetParent(view, false);
+            var m = Mats.Solid(new Color(0.85f, 0.7f, 0.1f));
+            MeshKit.MakeBox("over", new Vector3(top.size.x + 0.03f, 0.02f, 0.05f), m, mark.transform, new Vector3(top.center.x, top.max.y + 0.01f, top.center.z), false);
+            MeshKit.MakeBox("a", new Vector3(0.02f, top.size.y + 0.02f, 0.05f), m, mark.transform, new Vector3(top.max.x + 0.012f, top.center.y, top.center.z), false);
+            MeshKit.MakeBox("b", new Vector3(0.02f, top.size.y + 0.02f, 0.05f), m, mark.transform, new Vector3(top.min.x - 0.012f, top.center.y, top.center.z), false);
+            c.StrapMark = mark;
+            return true;
+        }
+
+        void ReleaseStrap(int g)
+        {
+            foreach (var s in Items)
+            {
+                if (s.StrapGroup != g) continue;
+                s.StrapGroup = -1;
+                s.Body.isKinematic = false;
+                s.Body.WakeUp();
+                if (s.StrapMark != null) { Object.Destroy(s.StrapMark); s.StrapMark = null; }
+            }
+        }
+
+        static Bounds BoundsOf(PhysCargo c) => c.Body.GetComponent<Collider>().bounds;
+
+        // ---------------- 汇总给 Hoist ----------------
+
+        /// <summary>货 + 控制台 + 站在平台上的人 的总质量和水平质心（平台局部；不含平台自重）。和 PlatformCargo.MassAndCenter 一样的口径。</summary>
+        public void MassAndCenter(bool playerOn, float playerX, float playerZ, out float mass, out float cx, out float cz)
+        {
+            mass = ItemCatalog.ConsoleMass;
+            double sx = ItemCatalog.ConsoleMass * PlatformCargo.ConsoleX, sz = ItemCatalog.ConsoleMass * PlatformCargo.ConsoleZ;
+            foreach (var c in Items)
+            {
+                var p = c.Body.worldCenterOfMass;
+                mass += c.Def.Mass;
+                sx += c.Def.Mass * p.x;
+                sz += c.Def.Mass * p.z;
+            }
+            if (playerOn)
+            {
+                mass += ItemCatalog.PlayerMass;
+                sx += ItemCatalog.PlayerMass * playerX;
+                sz += ItemCatalog.PlayerMass * playerZ;
+            }
+            cx = (float)(sx / mass);
+            cz = (float)(sz / mass);
+        }
+
+        /// <summary>迎风面积（m²），口径同 HoistSway.WindArea：每 0.125 m 一条，取最高点（甲板以上、不低于护栏的 35%）。</summary>
+        public void WindArea(out float areaX, out float areaZ)
+        {
+            var colX = new float[N];
+            var colZ = new float[N];
+            // 控制台：−X 边中间（x 方向 0.45 m 宽 → 第 0..3 条；z 方向 1 m → 第 8..15 条）
+            for (int k = 0; k < 4; k++) colX[k] = 1.44f;
+            for (int k = 8; k < 16; k++) colZ[k] = 1.44f;
+            foreach (var c in Items)
+            {
+                var b = BoundsOf(c);
+                float top = Mathf.Max(0f, b.max.y);
+                for (int k = Bin(b.min.x); k <= Bin(b.max.x); k++) colX[k] = Mathf.Max(colX[k], top);
+                for (int k = Bin(b.min.z); k <= Bin(b.max.z); k++) colZ[k] = Mathf.Max(colZ[k], top);
+            }
+            float side = 2f * Half;
+            float baseArea = side * 0.25f + side * RailHeight * 0.35f;
+            areaX = areaZ = baseArea;
+            for (int k = 0; k < N; k++)
+            {
+                areaZ += Sub * colX[k] * 0.65f;
+                areaX += Sub * colZ[k] * 0.65f;
+            }
+        }
+
+        static int Bin(float v) => Mathf.Clamp(Mathf.FloorToInt((v + Half) / Sub), 0, N - 1);
+
+        // ---------------- 推进 ----------------
+
+        /// <summary>
+        /// 推进一步。platformRot = 平台在世界里的旋转（倾斜）；platformAccel = 平台在世界里的加速度
+        /// （横向 = HoistSway.AX / AZ，竖直 = Hoist.DeckAccel）。之后看 Events（撞击、损坏、掉出平台）。
+        /// </summary>
+        public void Step(float dt, Quaternion platformRot, Vector3 platformAccel)
+        {
+            Events.Clear();
+            if (dt <= 0f) return;
+            var inv = Quaternion.Inverse(platformRot);
+            var g = inv * (new Vector3(0f, -Hoist.G, 0f) - platformAccel);
+            GEff = g;
+
+            // 角速度（世界）→ 平台局部；角加速度用差分（倾斜本身是阻尼弹簧，很平滑；断缆那一下会有尖峰，这是对的）
+            Vector3 omega = Vector3.zero, omegaDot = Vector3.zero;
+            if (hasPrev)
+            {
+                var dq = platformRot * Quaternion.Inverse(prevRot);
+                dq.ToAngleAxis(out float ang, out Vector3 axis);
+                if (ang > 180f) ang -= 360f;
+                if (!float.IsNaN(axis.x) && Mathf.Abs(ang) > 1e-5f) omega = inv * (axis * (ang * Mathf.Deg2Rad / dt));
+                omegaDot = Vector3.ClampMagnitude((omega - prevOmega) / dt, 200f);
+            }
+            prevRot = platformRot;
+            prevOmega = omega;
+            hasPrev = true;
+
+            foreach (var c in Items)
+            {
+                var rb = c.Body;
+                if (rb.isKinematic) continue;
+                if (rb.IsSleeping())
+                {
+                    // 睡着的货：等效重力没明显变化（< 0.03 g）、平台没在转，就让它接着睡
+                    if (!c.wasSleeping) { c.wasSleeping = true; c.gAtSleep = g; }
+                    if ((g - c.gAtSleep).sqrMagnitude < 0.3f * 0.3f && omega.sqrMagnitude < 0.0004f) continue;
+                    rb.WakeUp();
+                }
+                c.wasSleeping = false;
+                var r = rb.worldCenterOfMass;
+                var v = GetVelocity(rb);
+                var a = g - Vector3.Cross(omegaDot, r) - Vector3.Cross(omega, Vector3.Cross(omega, r)) - 2f * Vector3.Cross(omega, v);
+                rb.AddForce(a, ForceMode.Acceleration);
+            }
+
+            ps.Simulate(dt);
+
+            // 掉出平台（门洞 / 护栏上方 / 断缆以后翻出去）
+            for (int k = Items.Count - 1; k >= 0; k--)
+            {
+                var c = Items[k];
+                var p = c.Body.worldCenterOfMass;
+                if (Mathf.Abs(p.x) > Half + 0.25f || Mathf.Abs(p.z) > Half + 0.25f || p.y < -0.6f)
+                    Events.Add(new PhysEvent { Kind = PhysEventKind.FellOut, Cargo = c, Local = p });
+            }
+        }
+
+        /// <summary>每帧：把刚体的姿态拷到画面上（画面挂在平台下面，平台局部坐标 = 局部物理场景的坐标）。</summary>
+        public void SyncVisuals()
+        {
+            foreach (var c in Items)
+            {
+                if (c.Visual == null) continue;
+                c.Visual.localPosition = c.Body.position;
+                c.Visual.localRotation = c.Body.rotation;
+            }
+        }
+
+        /// <summary>货掉出平台以后的世界速度：平台速度 + 平台旋转后的局部速度。</summary>
+        public Vector3 WorldVelocity(PhysCargo c, Quaternion platformRot, Vector3 platformVelocity) => platformVelocity + platformRot * GetVelocity(c.Body);
+
+        // ---------------- 碰撞 ----------------
+
+        internal void OnHit(PhysCargo c, Collision col)
+        {
+            if (c == null || !Items.Contains(c)) return;
+            float j = col.impulse.magnitude;
+            if (j <= 0f) return;
+            float dv = j / Mathf.Max(1f, c.Def.Mass);
+            var p = col.contactCount > 0 ? col.GetContact(0).point : c.Body.worldCenterOfMass;
+            // 砸在甲板 / 护栏 / 控制台上的冲量传给平台（货砸货的最后也会传下去，但只在碰到静止部分时算一次）
+            if (statics.Contains(col.collider)) Events.Add(new PhysEvent { Kind = PhysEventKind.Hit, Cargo = c, Amount = j, Local = p });
+            // 损坏：易碎货 Δv > 1.2 m/s 开始坏，别的货 > 3 m/s 才有一点
+            float dmg = c.Def.Fragile ? (dv - 1.2f) * 0.35f : (dv - 3f) * 0.04f;
+            if (dmg > 0.005f)
+            {
+                c.Damage = Mathf.Clamp01(c.Damage + dmg);
+                Events.Add(new PhysEvent { Kind = PhysEventKind.Damaged, Cargo = c, Amount = dmg, Local = p });
+            }
+        }
+
+        public void Destroy()
+        {
+            Clear();
+            if (scene.IsValid()) SceneManager.UnloadSceneAsync(scene);
+        }
+
+        // ---------------- Unity 版本差异 ----------------
+
+        public static Vector3 GetVelocity(Rigidbody rb)
+        {
+#if UNITY_6000_0_OR_NEWER
+            return rb.linearVelocity;
+#else
+            return rb.velocity;
+#endif
+        }
+
+        public static void SetVelocity(Rigidbody rb, Vector3 v)
+        {
+            if (rb.isKinematic) return;
+#if UNITY_6000_0_OR_NEWER
+            rb.linearVelocity = v;
+#else
+            rb.velocity = v;
+#endif
+        }
+    }
+
+    /// <summary>货的占位颜色（模型缺失时的盒子）。</summary>
+    public static class ItemColors
+    {
+        public static Color For(ItemDef d)
+        {
+            switch (d.Id)
+            {
+                case "lathe": return new Color(0.3f, 0.4f, 0.33f);
+                case "radiator": return new Color(0.42f, 0.4f, 0.38f);
+                case "instrument": return new Color(0.5f, 0.48f, 0.4f);
+                case "cable_spool": return new Color(0.6f, 0.38f, 0.2f);
+                case "ration_crate": return new Color(0.55f, 0.45f, 0.3f);
+                case "med_box": return new Color(0.75f, 0.75f, 0.7f);
+                case "child_bed": return new Color(0.35f, 0.42f, 0.5f);
+                default: return new Color(0.45f, 0.45f, 0.42f);
+            }
+        }
+    }
+}

@@ -96,7 +96,57 @@ Aim at a control to work it	Наведитесь на орган управле�
 Step closer — your hand can't reach it from here	Подойдите ближе — отсюда рука не достаёт
 Sealed blast door	Запертая гермодверь
 It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.	Не поддаётся. Из-под уплотнителя тянет тёплым воздухом. Где-то за ней играет радио.
+HoistLab ready. Pick an item on the left, aim at the deck, LMB to place.	HoistLab готова. Выберите груз слева, наведитесь на настил, ЛКМ — поставить.
+Bump {0} m/s ({1} g)	Удар {0} м/с ({1} g)
+{0} damaged {1}%	{0}: повреждение {1}%
+{0} fell off the platform	{0} упал с клети
+strapped	закреплён
+asleep	покоится
+Removed {0}	Убрано: {0}
+Placed {0} items	Поставлено грузов: {0}
+Stacked {0} × {1}	Сложено {0} × {1}
+RMB look · WASD move · E/Q up/down · Shift fast	ПКМ — обзор · WASD — движение · E/Q — вверх/вниз · Shift — быстрее
+Camera follows the platform	Камера следует за клетью
+Time	Время
+Pause	Пауза
+Step 0.1 s	Шаг 0,1 с
+Time scale	Скорость времени
+Hoist	Подъёмная машина
+Reset	Сброс
+Wheel up	Маховик вверх
+Wheel down	Маховик вниз
+Teleport depth (m)	Переместить на глубину (м)
+Teleport	Переместить
+Top station	Верхняя станция
+Vent 50 m	Выработка 50 м
+Snap rope	Оборвать канат
+Repair	Починить
+Ice hit (random corner)	Удар льда (случайный угол)
+Guide ropes	Направляющие канаты
+Wind	Ветер
+Surface wind (m/s)	Ветер на поверхности (м/с)
+Blowing towards (°, 0 = the wall)	Куда дует (°, 0 = к стенке)
+Gustiness	Порывистость
+Vent draught (0 = cold night, 1 = warm afternoon)	Тяга из выработок (0 = холодная ночь, 1 = тёплый день)
+Deck	Настил
+Frost (slippery)	Изморозь (скользко)
+Gate: {0}  (G)	Дверь: {0}  (G)
+open	открыта
+closed	закрыта
+Cargo	Груз
+LMB place · R rotate · X delete · F strap (whole stack)	ЛКМ — поставить · R — повернуть · X — убрать · F — ремень (на весь штабель)
+(none — just look)	(ничего — только смотреть)
+Rotation: {0}°	Поворот: {0}°
+Random load	Случайная загрузка
+Crate tower	Башня из ящиков
+Clear	Очистить
+Readout	Показания
+Teleported to {0} m	Перемещено на {0} м
 Sold {0} for ${1}	{0}: продано за ${1}
+Someone is standing there	Там кто-то стоит
+Can't put it on that	На это ставить нельзя
+Stacked too high	Слишком высоко
+No room there	Там нет места
 Parts tote	Ящик с деталями
 Bench lathe	Настольный токарный станок
 Cast-iron radiator	Чугунный радиатор

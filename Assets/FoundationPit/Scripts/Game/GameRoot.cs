@@ -43,14 +43,22 @@ namespace FoundationPit.Game
         static void Boot()
         {
             if (FindAnyObjectByTypeCompat() != null) return;
+            // 场景名叫 HoistLab：进平台物理实验场景（只有提升机和平台），不搭游戏
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "HoistLab")
+            {
+                if (FindLab() == null) new GameObject("HoistLab").AddComponent<LabRoot>();
+                return;
+            }
             var go = new GameObject("FoundationPit");
             go.AddComponent<GameRoot>();
         }
 
 #if UNITY_2023_1_OR_NEWER
+        static LabRoot FindLab() => Object.FindFirstObjectByType<LabRoot>();
         static GameRoot FindAnyObjectByTypeCompat() => Object.FindFirstObjectByType<GameRoot>();
         static T[] All<T>() where T : Object => Object.FindObjectsByType<T>(FindObjectsSortMode.None);
 #else
+        static LabRoot FindLab() => Object.FindObjectOfType<LabRoot>();
         static GameRoot FindAnyObjectByTypeCompat() => Object.FindObjectOfType<GameRoot>();
         static T[] All<T>() where T : Object => Object.FindObjectsOfType<T>();
 #endif

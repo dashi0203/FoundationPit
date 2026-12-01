@@ -1,0 +1,472 @@
+using System.Collections.Generic;
+using FoundationPit.Sim;
+using UnityEngine;
+
+namespace FoundationPit.Game
+{
+    /// <summary>
+    /// HoistLab：平台物理的实验场景。在 Unity 里新建一个空场景、存成 "HoistLab"，按 Play 就进这里（GameRoot.Boot 按场景名分流）。
+    /// 只有提升机 + 平台 + 一面北壁（每 5 m 一条刻度），没有坑、小镇、毒气、玩家。
+    ///   镜头：按住右键转视角，WASD 移动，E / Q 上下，Shift 快；默认跟着平台走
+    ///   货：左边选一种货 → 鼠标对着平台，线框按 0.125 m 吸附 → 左键放下（放下的那一刻变成刚体）· R 转 90°
+    ///       X 删掉鼠标下的货 · F 绑 / 解（整堆）· G 护栏门
+    ///   面板：挡位 / STOP / 手轮 / 瞬移深度 / 断缆；地面风速、风向、阵风、风巷；稳绳；结霜；时间流速、暂停、单步
+    /// 规则和游戏里一样：Hoist + HoistSway + PitWind + PlatformPhysics，1/120 s 固定小步。
+    /// </summary>
+    public sealed class LabRoot : MonoBehaviour
+    {
+        const float H = 1f / 120f;
+        const float PanelWidth = 360f;
+
+        Hoist hoist;
+        readonly HoistSway sway = new HoistSway();
+        readonly PitWind wind = new PitWind { SurfaceSpeed = 8f };
+        PlatformPhysics phys;
+        HoistView hoistView;
+        AudioBank audio;
+        Camera cam;
+        Transform world;
+        LineRenderer ghost;
+
+        float timeScale = 1f, acc, simTime, draft = 0.5f;
+        bool paused, follow = true;
+        int stepRequests;
+        float yaw = -150f, pitch = 20f;
+        Vector3 camOffset = new Vector3(4.5f, 2.6f, -4.5f);
+        ItemDef selected;
+        int rot;
+        float teleportDepth = 50f;
+        Vector2 scroll;
+        float prevDepth;
+        string hover = "";
+        readonly List<string> log = new List<string>();
+        readonly List<(GameObject go, float t)> fallen = new List<(GameObject, float)>();
+
+        void Start()
+        {
+            foreach (var c in FindObjectsByTypeCompat<Camera>()) c.gameObject.SetActive(false);
+            foreach (var l in FindObjectsByTypeCompat<Light>()) l.gameObject.SetActive(false);
+            QualitySettings.vSyncCount = 1;
+            Application.targetFrameRate = 120;
+            PsxGlobals.Init();
+
+            world = new GameObject("LabWorld").transform;
+            world.SetParent(transform, false);
+            audio = new AudioBank(transform);
+            hoist = new Hoist(teleportDepth) { Power = true, UpClipDepth = 0f, DownClipDepth = 148f };
+            prevDepth = hoist.Depth;
+            hoistView = new HoistView(world, hoist, new PlatformCargo(), audio) { Sway = sway };
+            phys = new PlatformPhysics(hoistView.Platform, "LabPlatform");
+            BuildWall();
+
+            var camGo = new GameObject("LabCamera");
+            cam = camGo.AddComponent<Camera>();
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 600f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.16f, 0.18f, 0.21f);
+            camGo.AddComponent<AudioListener>();
+            var sun = new GameObject("LabSun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            sun.intensity = 1.1f;
+            RenderSettings.ambientLight = new Color(0.45f, 0.47f, 0.5f);
+            RenderSettings.fog = false;
+
+            var g = new GameObject("LabGhost");
+            ghost = g.AddComponent<LineRenderer>();
+            ghost.sharedMaterial = Mats.Line(Color.green);
+            ghost.useWorldSpace = true;
+            ghost.widthMultiplier = 0.01f;
+            ghost.positionCount = 0;
+            Log(Loc.T("HoistLab ready. Pick an item on the left, aim at the deck, LMB to place."));
+        }
+
+        void OnDestroy()
+        {
+            phys?.Destroy();
+            PsxGlobals.Shutdown();
+        }
+
+#if UNITY_2023_1_OR_NEWER
+        static T[] FindObjectsByTypeCompat<T>() where T : Object => Object.FindObjectsByType<T>(FindObjectsSortMode.None);
+#else
+        static T[] FindObjectsByTypeCompat<T>() where T : Object => Object.FindObjectsOfType<T>();
+#endif
+
+        /// <summary>北壁（提升线这一段）+ 每 5 m 一条刻度，看得出平台在动、离墙多远。</summary>
+        void BuildWall()
+        {
+            var conc = Mats.Solid(new Color(0.42f, 0.42f, 0.4f));
+            MeshKit.MakeBox("LabWall", new Vector3(24f, 156f, 0.6f), conc, world, new Vector3(0f, -76f, WorldLayout.NorthWallZ + 0.3f), false);
+            var mark = Mats.Solid(new Color(0.85f, 0.75f, 0.3f));
+            var mark10 = Mats.Solid(new Color(0.9f, 0.3f, 0.2f));
+            for (int d = 0; d <= 150; d += 5)
+                MeshKit.MakeBox("Mark" + d, new Vector3(d % 10 == 0 ? 6f : 3f, 0.08f, 0.05f), d % 10 == 0 ? mark10 : mark, world, new Vector3(-6f, -d, WorldLayout.NorthWallZ - 0.02f), false);
+            foreach (var v in WorldLayout.Vents)
+                MeshKit.MakeBox("Vent", new Vector3(2.4f, 2.8f, 0.05f), Mats.Solid(new Color(0.08f, 0.08f, 0.08f)), world, new Vector3(v.X, -v.Depth, WorldLayout.NorthWallZ - 0.03f), false);
+        }
+
+        void Log(string s)
+        {
+            log.Add(s);
+            if (log.Count > 7) log.RemoveAt(0);
+        }
+
+        static Quaternion PlatformRot(Hoist h) => Quaternion.Euler(Mathf.Atan(h.TiltZ) * Mathf.Rad2Deg, 0f, -Mathf.Atan(h.TiltX) * Mathf.Rad2Deg);
+
+        bool MouseOverPanel => GameInput.MousePosition.x < PanelWidth + 10f;
+
+        void Update()
+        {
+            float dt = Mathf.Min(Time.deltaTime, 0.1f);
+
+            // ---- 推进（固定小步） ----
+            if (!paused) acc += dt * timeScale;
+            int steps = 0;
+            while ((acc >= H || stepRequests > 0) && steps < 48)
+            {
+                if (acc >= H) acc -= H; else stepRequests--;
+                SimStep();
+                steps++;
+            }
+            if (acc > H * 48f) acc = 0f;
+
+            hoistView.Update(dt, simTime);
+            hoistView.Console.Refresh(dt, simTime);
+            phys.SyncVisuals();
+            for (int k = fallen.Count - 1; k >= 0; k--)
+                if (fallen[k].go == null || Time.time - fallen[k].t > 25f) { if (fallen[k].go != null) Destroy(fallen[k].go); fallen.RemoveAt(k); }
+
+            UpdateCamera(dt);
+            UpdateCursorTools();
+        }
+
+        void SimStep()
+        {
+            phys.MassAndCenter(false, 0f, 0f, out float m, out float cx, out float cz);
+            hoist.Step(H, m, cx, cz, PitWind.VentEnvelope(hoist.Depth) * draft, simTime);
+            wind.At(hoist.Depth, simTime, draft, out float wx, out float wz);
+            phys.WindArea(out float ax, out float az);
+            sway.Step(H, hoist.Depth, hoist.RopeLength, hoist.Mass, wx, wz, ax, az);
+            foreach (var e in sway.Events)
+            {
+                Log(e.Kind == SwayEventKind.Snag ? Loc.T("The platform caught on the landing edge.") : Loc.F("Bump {0} m/s ({1} g)", e.Speed.ToString("F2"), e.JoltG.ToString("F1")));
+                audio.Play("clunk", hoistView.Platform.position, Mathf.Clamp01(0.3f + e.JoltG * 0.5f), 0.55f);
+            }
+            var rotNow = PlatformRot(hoist);
+            phys.Step(H, rotNow, new Vector3(sway.AX, hoist.DeckAccel, sway.AZ));
+            float vy = -(hoist.Depth - prevDepth) / H;
+            prevDepth = hoist.Depth;
+            for (int k = 0; k < phys.Events.Count; k++)
+            {
+                var e = phys.Events[k];
+                switch (e.Kind)
+                {
+                    case PhysEventKind.Hit:
+                        float strength = Mathf.Clamp(e.Amount / (0.8f * Mathf.Max(100f, hoist.Mass)), 0f, 2f);
+                        if (strength > 0.03f)
+                        {
+                            hoist.Impact(strength, e.Local.x, e.Local.z);
+                            audio.Play("thud", hoistView.Platform.TransformPoint(e.Local), Mathf.Clamp01(strength * 2f), 0.9f);
+                        }
+                        break;
+                    case PhysEventKind.Damaged:
+                        Log(Loc.F("{0} damaged {1}%", Loc.T(e.Cargo.Def.Name), (e.Cargo.Damage * 100f).ToString("F0")));
+                        break;
+                    case PhysEventKind.FellOut:
+                        Fall(e.Cargo, rotNow, new Vector3(sway.VX, vy, sway.VZ));
+                        break;
+                }
+            }
+            simTime += H;
+        }
+
+        /// <summary>掉出平台：变成主场景里的普通刚体，真的掉下去（25 s 后删掉）。</summary>
+        void Fall(PhysCargo c, Quaternion platformRot, Vector3 platformVel)
+        {
+            var v = phys.WorldVelocity(c, platformRot, platformVel);
+            var worldPos = hoistView.Platform.TransformPoint(c.Body.position);
+            var worldRot = hoistView.Platform.rotation * c.Body.rotation;
+            var vis = phys.Remove(c, false);
+            var go = new GameObject("Fallen_" + c.Def.Id);
+            go.transform.SetPositionAndRotation(worldPos, worldRot);
+            vis.SetParent(go.transform, true);
+            var bc = go.AddComponent<BoxCollider>();
+            bc.size = new Vector3(c.Def.SizeX * 0.5f, c.Def.Height, c.Def.SizeZ * 0.5f);
+            bc.center = new Vector3(0f, c.Def.Height * 0.5f, 0f);
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = c.Def.Mass;
+            PlatformPhysics.SetVelocity(rb, v);
+            fallen.Add((go, Time.time));
+            Log(Loc.F("{0} fell off the platform", Loc.T(c.Def.Name)));
+            audio.Play("slide", worldPos, 1f, 0.8f);
+        }
+
+        // ---------------- 镜头 ----------------
+
+        void UpdateCamera(float dt)
+        {
+            bool look = GameInput.SecondaryHeld;
+            Cursor.lockState = look ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !look;
+            if (look)
+            {
+                var l = GameInput.LookDegrees;
+                yaw += l.x;
+                pitch = Mathf.Clamp(pitch - l.y, -85f, 85f);
+            }
+            var q = Quaternion.Euler(pitch, yaw, 0f);
+            var mv = GameInput.Move;
+            float up = (GameInput.FlyUpHeld ? 1f : 0f) - (GameInput.FlyDownHeld ? 1f : 0f);
+            float speed = GameInput.Sprint ? 16f : 4f;
+            var delta = (q * new Vector3(mv.x, 0f, mv.y) + Vector3.up * up) * speed * dt;
+            camOffset += delta;
+            var anchor = follow ? hoistView.Platform.position : Vector3.zero;
+            cam.transform.SetPositionAndRotation(anchor + camOffset, q);
+        }
+
+        void SetFollow(bool on)
+        {
+            if (on == follow) return;
+            var p = cam.transform.position;
+            follow = on;
+            camOffset = follow ? p - hoistView.Platform.position : p;
+        }
+
+        // ---------------- 鼠标：放 / 删 / 绑 ----------------
+
+        void UpdateCursorTools()
+        {
+            ghost.positionCount = 0;
+            hover = "";
+            if (GameInput.GateDown) ToggleGate();
+            if (GameInput.RotateDown) rot = (rot + 1) % 4;
+            if (GameInput.SecondaryHeld || MouseOverPanel) return;
+            var ray = cam.ScreenPointToRay(GameInput.MousePosition);
+            var plat = hoistView.Platform;
+            var o = plat.InverseTransformPoint(ray.origin);
+            var d = plat.InverseTransformDirection(ray.direction);
+            if (!phys.Raycast(o, d, 200f, out var hit, out var cargo)) return;
+
+            if (cargo != null)
+            {
+                var v = PlatformPhysics.GetVelocity(cargo.Body);
+                hover = $"{Loc.T(cargo.Def.Name)}  {cargo.Def.Mass:F0} kg  μ {cargo.Def.Friction * phys.FrictionScale:F2}  {(cargo.Strapped ? Loc.T("strapped") : "")}  " +
+                        $"{(cargo.Body.IsSleeping() ? Loc.T("asleep") : $"{v.magnitude:F2} m/s")}  " + (cargo.Damage > 0.01f ? Loc.F("damaged {0}%", (cargo.Damage * 100f).ToString("F0")) : "");
+                if (GameInput.DeleteDown) { phys.Remove(cargo); Log(Loc.F("Removed {0}", Loc.T(cargo.Def.Name))); return; }
+                if (GameInput.StrapDown)
+                {
+                    if (!phys.ToggleStrap(cargo)) Log(Loc.T("No straps left"));
+                    else audio.Play("ratchet", plat.TransformPoint(cargo.Body.position));
+                    return;
+                }
+            }
+            if (selected == null) return;
+            bool ok = phys.PlacementPose(selected, rot, hit.point, out var pos, out var q, out string why);
+            DrawGhost(selected, rot, pos, ok ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.35f, 0.3f));
+            if (!ok) hover = why;
+            if (ok && GameInput.PrimaryDown)
+            {
+                phys.Spawn(selected, pos, q, 0f, Vector3.zero, rot);
+                audio.Play("thud", plat.TransformPoint(pos), 0.6f, selected.Mass > 100f ? 0.7f : 1.1f);
+            }
+        }
+
+        void ToggleGate()
+        {
+            bool open = !phys.GateOpen;
+            phys.GateOpen = open;
+            hoistView.SetGate(open);
+            audio.Play("clunk", hoistView.Platform.position, 0.7f, 1.3f);
+        }
+
+        void DrawGhost(ItemDef def, int r, Vector3 pos, Color c)
+        {
+            PlatformPhysics.Footprint(def, r, out int w, out int dd);
+            float hx = w * PlatformPhysics.Sub * 0.5f, hz = dd * PlatformPhysics.Sub * 0.5f;
+            var a = new Vector3(pos.x - hx, pos.y, pos.z - hz);
+            var b = new Vector3(pos.x + hx, pos.y + def.Height, pos.z + hz);
+            var p = hoistView.Platform;
+            var pts = new[]
+            {
+                new Vector3(a.x, a.y, a.z), new Vector3(b.x, a.y, a.z), new Vector3(b.x, a.y, b.z), new Vector3(a.x, a.y, b.z), new Vector3(a.x, a.y, a.z),
+                new Vector3(a.x, b.y, a.z), new Vector3(b.x, b.y, a.z), new Vector3(b.x, a.y, a.z), new Vector3(b.x, b.y, a.z),
+                new Vector3(b.x, b.y, b.z), new Vector3(b.x, a.y, b.z), new Vector3(b.x, b.y, b.z),
+                new Vector3(a.x, b.y, b.z), new Vector3(a.x, a.y, b.z), new Vector3(a.x, b.y, b.z), new Vector3(a.x, b.y, a.z),
+            };
+            ghost.startColor = ghost.endColor = c;
+            ghost.sharedMaterial.color = c;
+            ghost.positionCount = pts.Length;
+            for (int k = 0; k < pts.Length; k++) ghost.SetPosition(k, p.TransformPoint(pts[k]));
+        }
+
+        // ---------------- 一键货物 ----------------
+
+        void RandomLoad(int count)
+        {
+            int placed = 0;
+            for (int tries = 0; tries < count * 12 && placed < count; tries++)
+            {
+                var def = ItemCatalog.All[Random.Range(0, ItemCatalog.All.Count)];
+                int r = Random.Range(0, 4);
+                var aim = new Vector3(Random.Range(-1.4f, 1.4f), 0f, Random.Range(-1.4f, 1.4f));
+                if (phys.PlacementPose(def, r, aim, out var pos, out var q, out _)) { phys.Spawn(def, pos, q, 0f, Vector3.zero, r); placed++; }
+            }
+            Log(Loc.F("Placed {0} items", placed));
+        }
+
+        void Tower(string id, int count)
+        {
+            var def = ItemCatalog.Get(id);
+            int placed = 0;
+            for (int k = 0; k < count; k++)
+                if (phys.PlacementPose(def, 0, new Vector3(0.6f, 0f, -0.6f), out var pos, out var q, out _)) { phys.Spawn(def, pos, q); placed++; }
+            Log(Loc.F("Stacked {0} × {1}", placed, Loc.T(def.Name)));
+        }
+
+        // ---------------- 面板 ----------------
+
+        void OnGUI()
+        {
+            if (hoist == null) return;
+            GUI.color = new Color(0.07f, 0.08f, 0.09f, 0.9f);
+            GUI.DrawTexture(new Rect(0, 0, PanelWidth + 10f, Screen.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUILayout.BeginArea(new Rect(8, 8, PanelWidth, Screen.height - 16));
+            scroll = GUILayout.BeginScrollView(scroll);
+
+            GUILayout.Label("<b>HOISTLAB</b>  " + Loc.T("RMB look · WASD move · E/Q up/down · Shift fast"), Rich());
+            bool f = GUILayout.Toggle(follow, Loc.T("Camera follows the platform"));
+            if (f != follow) SetFollow(f);
+
+            Header(Loc.T("Time"));
+            GUILayout.BeginHorizontal();
+            paused = GUILayout.Toggle(paused, Loc.T("Pause"));
+            if (GUILayout.Button(Loc.T("Step 0.1 s"))) stepRequests += 12;
+            GUILayout.EndHorizontal();
+            timeScale = Slider(Loc.T("Time scale"), timeScale, 0.05f, 4f, "F2");
+
+            Header(Loc.T("Hoist"));
+            GUILayout.BeginHorizontal();
+            for (int g = -3; g <= 3; g++)
+            {
+                bool cur = hoist.Gear == g;
+                if (GUILayout.Button((cur ? "[" : "") + (g > 0 ? "+" + g : g.ToString()) + (cur ? "]" : ""))) hoist.SetGear(g);
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(Loc.T("STOP"))) hoist.PressStop();
+            if (GUILayout.Button(Loc.T("Reset"))) { hoist.SetGear(0); hoist.TwistStop(); }
+            if (GUILayout.RepeatButton(Loc.T("Wheel up"))) hoist.JogBy(Hoist.JogSpeed * Time.deltaTime * 2f);
+            if (GUILayout.RepeatButton(Loc.T("Wheel down"))) hoist.JogBy(-Hoist.JogSpeed * Time.deltaTime * 2f);
+            GUILayout.EndHorizontal();
+            teleportDepth = Slider(Loc.T("Teleport depth (m)"), teleportDepth, 0f, 148f, "F1");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(Loc.T("Teleport"))) Teleport(teleportDepth);
+            if (GUILayout.Button(Loc.T("Top station"))) Teleport(-0.09f);
+            if (GUILayout.Button(Loc.T("Vent 50 m"))) Teleport(50f);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(Loc.T("Snap rope"), GUILayout.Width(80));
+            for (int c = 0; c < 4; c++)
+                if (GUILayout.Button((c + 1).ToString())) { hoist.Snapped[c] = true; hoist.Impact(1.5f, Hoist.CornerX[c], Hoist.CornerZ[c]); Log(Loc.F("Rope {0} SNAPPED.", Loc.T(Hoist.CornerName[c]))); }
+            if (GUILayout.Button(Loc.T("Repair"))) Repair();
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button(Loc.T("Ice hit (random corner)")))
+            {
+                int c = Random.Range(0, 4);
+                hoist.Impact(0.7f, Hoist.CornerX[c] * 0.6f, Hoist.CornerZ[c] * 0.6f);
+                audio.Play("ice", hoistView.Platform.position, 1f, 0.8f);
+            }
+            sway.Guided = GUILayout.Toggle(sway.Guided, Loc.T("Guide ropes"));
+
+            Header(Loc.T("Wind"));
+            wind.SurfaceSpeed = Slider(Loc.T("Surface wind (m/s)"), wind.SurfaceSpeed, 0f, 25f, "F1");
+            wind.DirectionDeg = Slider(Loc.T("Blowing towards (°, 0 = the wall)"), wind.DirectionDeg, 0f, 360f, "F0");
+            wind.Gustiness = Slider(Loc.T("Gustiness"), wind.Gustiness, 0f, 1f, "F2");
+            draft = Slider(Loc.T("Vent draught (0 = cold night, 1 = warm afternoon)"), draft, 0f, 1f, "F2");
+
+            Header(Loc.T("Deck"));
+            phys.Frost = Slider(Loc.T("Frost (slippery)"), phys.Frost, 0f, 1f, "F2");
+            if (GUILayout.Button(Loc.F("Gate: {0}  (G)", phys.GateOpen ? Loc.T("open") : Loc.T("closed")))) ToggleGate();
+
+            Header(Loc.T("Cargo"));
+            GUILayout.Label(Loc.T("LMB place · R rotate · X delete · F strap (whole stack)"));
+            if (GUILayout.Toggle(selected == null, Loc.T("(none — just look)"))) selected = null;
+            foreach (var def in ItemCatalog.All)
+            {
+                bool on = selected == def;
+                if (GUILayout.Toggle(on, $"{Loc.T(def.Name)}  {def.SizeX}×{def.SizeZ}  {def.Height:F2} m  {def.Mass:F0} kg  μ {def.Friction:F2}") && !on) selected = def;
+            }
+            GUILayout.Label(Loc.F("Rotation: {0}°", rot * 90));
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(Loc.T("Random load"))) RandomLoad(10);
+            if (GUILayout.Button(Loc.T("Crate tower"))) Tower("crate", 4);
+            if (GUILayout.Button(Loc.T("Clear"))) phys.Clear();
+            GUILayout.EndHorizontal();
+
+            Header(Loc.T("Readout"));
+            phys.MassAndCenter(false, 0, 0, out float m, out float cx, out float cz);
+            int sleeping = 0;
+            foreach (var c in phys.Items) if (c.Body.IsSleeping()) sleeping++;
+            var ge = phys.GEff / Hoist.G;
+            GUILayout.Label(
+                $"depth {hoist.Depth:F2} m   v {hoist.WinchSpeed:F2} m/s   gear {hoist.Gear}\n" +
+                $"tilt x {hoist.TiltX:F3} z {hoist.TiltZ:F3}   bounce {hoist.Bounce:F3}\n" +
+                $"sway x {sway.X:F2} z {sway.Z:F2} m   a {Mathf.Sqrt(sway.AX * sway.AX + sway.AZ * sway.AZ) / Hoist.G:F3} g   T {sway.NaturalPeriod(hoist.Depth, hoist.RopeLength, hoist.Mass):F1} s\n" +
+                $"load {hoist.Load[0]:F2} {hoist.Load[1]:F2} {hoist.Load[2]:F2} {hoist.Load[3]:F2}   heat {hoist.Heat[0]:F2} {hoist.Heat[1]:F2} {hoist.Heat[2]:F2} {hoist.Heat[3]:F2}{(hoist.Tripped ? "  TRIPPED" : "")}{(hoist.StopLatched ? "  STOP" : "")}\n" +
+                $"cargo {m - ItemCatalog.ConsoleMass:F0} kg (+console)   com {cx:F2}, {cz:F2}\n" +
+                $"items {phys.Items.Count}  asleep {sleeping}  straps {phys.StrapsUsed}/{PlatformPhysics.MaxStraps}\n" +
+                $"g_eff local ({ge.x:F2}, {ge.y:F2}, {ge.z:F2}) g   μ × {phys.FrictionScale:F2}");
+            if (hover.Length > 0) GUILayout.Label("<b>" + hover + "</b>", Rich());
+            foreach (var l in log) GUILayout.Label(l);
+
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+
+        void Teleport(float depth)
+        {
+            hoist.Payout = depth;
+            hoist.WinchSpeed = 0f;
+            hoist.Bounce = hoist.BounceVel = 0f;
+            hoist.SetGear(0);
+            sway.X = sway.Z = sway.VX = sway.VZ = 0f;
+            prevDepth = hoist.Depth;
+            Log(Loc.F("Teleported to {0} m", depth.ToString("F1")));
+        }
+
+        void Repair()
+        {
+            for (int c = 0; c < 4; c++)
+            {
+                hoist.Snapped[c] = false;
+                hoist.RopeDamage[c] = 0f;
+                hoist.Heat[c] = 0f;
+            }
+            hoist.Tripped = false;
+            hoist.TripCorner = -1;
+            hoist.TwistStop();
+        }
+
+        static GUIStyle rich;
+        static GUIStyle Rich()
+        {
+            if (rich == null) rich = new GUIStyle(GUI.skin.label) { richText = true, wordWrap = true };
+            return rich;
+        }
+
+        static void Header(string s)
+        {
+            GUILayout.Space(6);
+            GUILayout.Label("<b>" + s + "</b>", Rich());
+        }
+
+        static float Slider(string label, float v, float min, float max, string fmt)
+        {
+            GUILayout.Label(label + "  " + v.ToString(fmt));
+            return GUILayout.HorizontalSlider(v, min, max);
+        }
+    }
+}

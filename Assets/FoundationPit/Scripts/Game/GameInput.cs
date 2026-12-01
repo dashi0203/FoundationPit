@@ -58,6 +58,11 @@ namespace FoundationPit.Game
         public static bool DebugDown => Down(Key.F3);
         public static bool PsxToggleDown => Down(Key.F4);
         public static bool FastForwardHeld => Held(Key.T);
+        // HoistLab：自由镜头 E 上 / Q 下，X 删掉准星下的货，G 护栏门
+        public static bool FlyUpHeld => Held(Key.E);
+        public static bool FlyDownHeld => Held(Key.Q);
+        public static bool DeleteDown => Down(Key.X);
+        public static bool GateDown => Down(Key.G);
 #else
         static bool Held(KeyCode key) => Input.GetKey(key);
         static bool Down(KeyCode key) => Input.GetKeyDown(key);
@@ -96,6 +101,10 @@ namespace FoundationPit.Game
         public static bool DebugDown => Down(KeyCode.F3);
         public static bool PsxToggleDown => Down(KeyCode.F4);
         public static bool FastForwardHeld => Held(KeyCode.T);
+        public static bool FlyUpHeld => Held(KeyCode.E);
+        public static bool FlyDownHeld => Held(KeyCode.Q);
+        public static bool DeleteDown => Down(KeyCode.X);
+        public static bool GateDown => Down(KeyCode.G);
 #endif
     }
 }
