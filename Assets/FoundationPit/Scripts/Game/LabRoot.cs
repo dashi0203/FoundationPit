@@ -30,6 +30,7 @@ namespace FoundationPit.Game
 
         float timeScale = 1f, acc, simTime, draft = 0.5f, vibration = 1f;
         Transform comMark;
+        float platformHalf = WorldLayout.PlatformHalf, pendingHalf = -1f; // 平台半宽：1.5 = 3 × 3 m
         bool paused, follow = true;
         int stepRequests;
         float yaw, pitch;
@@ -52,17 +53,12 @@ namespace FoundationPit.Game
             Application.targetFrameRate = 120;
             PsxGlobals.Init();
 
-            world = new GameObject("LabWorld").transform;
-            world.SetParent(transform, false);
             audio = new AudioBank(transform);
             hoist = new Hoist(teleportDepth) { Power = true, UpClipDepth = 0f, DownClipDepth = 148f };
             prevDepth = hoist.Depth;
             hoist.KnockStrength = 1f;     // 一卡一卡：钢缆过天轮咯噔、导向套粘滑（平滑的低频摇摆容易晕车）
             sway.SleeveFriction = 300f;
-            hoistView = new HoistView(world, hoist, new PlatformCargo(), audio) { Sway = sway };
-            hoistView.HideModelRails(); // 先藏掉模型自带的护栏，再让 PlatformPhysics 按段搭会断的护栏（顺序反了会把新护栏也藏掉）
-            phys = new PlatformPhysics(hoistView.Platform, "LabPlatform");
-            BuildWall();
+            BuildPlatform();
 
             var camGo = new GameObject("LabCamera");
             cam = camGo.AddComponent<Camera>();
@@ -84,14 +80,45 @@ namespace FoundationPit.Game
             ghost.useWorldSpace = true;
             ghost.widthMultiplier = 0.01f;
             ghost.positionCount = 0;
+            LookAtPlatform();
+            Log(Loc.T("HoistLab ready. Pick an item on the left, aim at the deck, LMB to place."));
+        }
+
+        /// <summary>搭提升机 + 平台（按当前尺寸）。换尺寸时整套拆掉重搭，货清空，提升机的状态（深度、钢缆）保留。</summary>
+        void BuildPlatform()
+        {
+            world = new GameObject("LabWorld").transform;
+            world.SetParent(transform, false);
+            hoist.Half = platformHalf;
+            hoistView = new HoistView(world, hoist, new PlatformCargo(), audio, platformHalf) { Sway = sway };
+            hoistView.HideModelRails(); // 先藏掉模型自带的护栏，再让 PlatformPhysics 按段搭会断的护栏（顺序反了会把新护栏也藏掉）
+            phys = new PlatformPhysics(hoistView.Platform, "LabPlatform", platformHalf);
+            BuildWall();
             // 重心标记（货 + 控制台，投影在甲板上）
             comMark = new GameObject("ComMark").transform;
             comMark.SetParent(hoistView.Platform, false);
             var cm = Mats.Solid(new Color(1f, 0.82f, 0.25f));
             MeshKit.MakeBox("a", new Vector3(0.3f, 0.01f, 0.03f), cm, comMark, Vector3.zero, false);
             MeshKit.MakeBox("b", new Vector3(0.03f, 0.01f, 0.3f), cm, comMark, Vector3.zero, false);
-            LookAtPlatform();
-            Log(Loc.T("HoistLab ready. Pick an item on the left, aim at the deck, LMB to place."));
+        }
+
+        void Rebuild(float half)
+        {
+            bool gateOpen = phys.GateOpen, solid = phys.SolidRails;
+            float frost = phys.Frost;
+            int level = phys.RailLevel;
+            phys.Destroy();
+            foreach (var f in fallen) if (f.go != null) Destroy(f.go);
+            fallen.Clear();
+            Destroy(world.gameObject);
+            platformHalf = half;
+            sway.X = sway.Z = sway.VX = sway.VZ = 0f;
+            BuildPlatform();
+            phys.Frost = frost;
+            phys.SolidRails = solid;
+            phys.RailLevel = level;
+            if (gateOpen) { phys.GateOpen = true; hoistView.SetGate(true); }
+            Log(Loc.F("Platform is now {0} × {0} m", (2f * half).ToString("0.##")));
         }
 
         void OnDestroy()
@@ -135,6 +162,7 @@ namespace FoundationPit.Game
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
+            if (pendingHalf > 0f) { Rebuild(pendingHalf); pendingHalf = -1f; }
 
             // ---- 推进（固定小步） ----
             if (!paused) acc += dt * timeScale;
@@ -218,7 +246,7 @@ namespace FoundationPit.Game
             go.transform.SetPositionAndRotation(worldPos, worldRot);
             vis.SetParent(go.transform, true);
             var bc = go.AddComponent<BoxCollider>();
-            bc.size = new Vector3(c.Def.SizeX * 0.5f, c.Def.Height, c.Def.SizeZ * 0.5f);
+            bc.size = new Vector3(c.Def.SubSizeX * PlatformPhysics.Sub, c.Def.Height, c.Def.SubSizeZ * PlatformPhysics.Sub);
             bc.center = new Vector3(0f, c.Def.Height * 0.5f, 0f);
             var rb = go.AddComponent<Rigidbody>();
             rb.mass = c.Def.Mass;
@@ -364,7 +392,8 @@ namespace FoundationPit.Game
             {
                 var def = ItemCatalog.All[Random.Range(0, ItemCatalog.All.Count)];
                 int r = Random.Range(0, 4);
-                var aim = new Vector3(Random.Range(-1.4f, 1.4f), 0f, Random.Range(-1.4f, 1.4f));
+                float span = platformHalf - 0.1f;
+                var aim = new Vector3(Random.Range(-span, span), 0f, Random.Range(-span, span));
                 if (phys.PlacementPose(def, r, aim, out var pos, out var q, out _)) { phys.Spawn(def, pos, q, 0f, Vector3.zero, r); placed++; }
             }
             Log(Loc.F("Placed {0} items", placed));
@@ -374,13 +403,14 @@ namespace FoundationPit.Game
         void BoardShelf()
         {
             var board = ItemCatalog.Get("long_board");
-            if (!phys.PlacementPose(board, 0, new Vector3(0f, 1.2f, -0.75f), out var pos, out var q, out string why)) { Log(why); return; }
+            float zb = -platformHalf * 0.5f, hh = platformHalf;
+            if (!phys.PlacementPose(board, 0, new Vector3(0f, 1.2f, zb), out var pos, out var q, out string why)) { Log(why); return; }
             phys.Spawn(board, pos, q);
             int placed = 0;
-            foreach (var (id, x) in new[] { ("crate", -1.0f), ("tinned_food", 0.1f), ("typewriter", 0.8f), ("brass_valve", 1.55f) })
+            foreach (var (id, x) in new[] { ("crate", -hh + 0.5f), ("tinned_food", 0.1f), ("typewriter", hh - 0.7f), ("brass_valve", hh + 0.05f) })
             {
                 var def = ItemCatalog.Get(id);
-                if (phys.PlacementPose(def, 0, new Vector3(x, 1.3f, -0.75f), out var p2, out var q2, out _)) { phys.Spawn(def, p2, q2); placed++; }
+                if (phys.PlacementPose(def, 0, new Vector3(x, 1.3f, zb), out var p2, out var q2, out _)) { phys.Spawn(def, p2, q2); placed++; }
             }
             Log(Loc.F("Board shelf: {0} items on it", placed));
         }
@@ -390,7 +420,7 @@ namespace FoundationPit.Game
             var def = ItemCatalog.Get(id);
             int placed = 0;
             for (int k = 0; k < count; k++)
-                if (phys.PlacementPose(def, 0, new Vector3(0.6f, 0f, -0.6f), out var pos, out var q, out _)) { phys.Spawn(def, pos, q); placed++; }
+                if (phys.PlacementPose(def, 0, new Vector3(platformHalf * 0.4f, 0f, -platformHalf * 0.4f), out var pos, out var q, out _)) { phys.Spawn(def, pos, q); placed++; }
             Log(Loc.F("Stacked {0} × {1}", placed, Loc.T(def.Name)));
         }
 
@@ -474,6 +504,15 @@ namespace FoundationPit.Game
             wind.DirectionDeg = Slider(Loc.T("Blowing towards (°, 0 = the wall)"), wind.DirectionDeg, 0f, 360f, "F0");
             wind.Gustiness = Slider(Loc.T("Gustiness"), wind.Gustiness, 0f, 1f, "F2");
             draft = Slider(Loc.T("Vent draught (0 = cold night, 1 = warm afternoon)"), draft, 0f, 1f, "F2");
+
+            Header(Loc.T("Platform size"));
+            GUILayout.BeginHorizontal();
+            foreach (float side in new[] { 1.5f, 2f, 2.5f, 3f })
+            {
+                bool cur = Mathf.Approximately(platformHalf * 2f, side);
+                if (GUILayout.Button((cur ? "● " : "") + side.ToString("0.#") + " m") && !cur) pendingHalf = side * 0.5f;
+            }
+            GUILayout.EndHorizontal();
 
             Header(Loc.T("Deck"));
             phys.Frost = Slider(Loc.T("Frost (slippery)"), phys.Frost, 0f, 1f, "F2");

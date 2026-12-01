@@ -97,6 +97,7 @@ Step closer — your hand can't reach it from here	Подойдите ближе
 Sealed blast door	Запертая гермодверь
 It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.	Не поддаётся. Из-под уплотнителя тянет тёплым воздухом. Где-то за ней играет радио.
 HoistLab ready. Pick an item on the left, aim at the deck, LMB to place.	HoistLab готова. Выберите груз слева, наведитесь на настил, ЛКМ — поставить.
+Platform is now {0} × {0} m	Клеть теперь {0} × {0} м
 Bump {0} m/s ({1} g)	Удар {0} м/с ({1} g)
 {0} damaged {1}%	{0}: повреждение {1}%
 A rail broke ({0})	Ограждение сломалось ({0})
@@ -137,6 +138,7 @@ Surface wind (m/s)	Ветер на поверхности (м/с)
 Blowing towards (°, 0 = the wall)	Куда дует (°, 0 = к стенке)
 Gustiness	Порывистость
 Vent draught (0 = cold night, 1 = warm afternoon)	Тяга из выработок (0 = холодная ночь, 1 = тёплый день)
+Platform size	Размер клети
 Deck	Настил
 Frost (slippery)	Изморозь (скользко)
 Running vibration ×	Вибрация на ходу ×

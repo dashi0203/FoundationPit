@@ -73,12 +73,14 @@ namespace FoundationPit.Game
     public sealed class PlatformPhysics
     {
         public const float Sub = 0.125f;                       // 摆放吸附格
-        public const int N = 24;                               // 3 m / 0.125 m
+        /// <summary>甲板一边有多少个 0.125 m 小格（3 m = 24，2 m = 16，1.5 m = 12）。</summary>
+        public readonly int N;
         public const float MaxStackHeight = 2.2f;              // 叠到头顶上一点为止（木板搭在扶手上再往上放）
         public const int Overhang = 16;                        // 护栏以上最多伸出平台外面 2 m（16 个 0.125 m）；前边（坑壁那面）不能伸
         public const float RailHeight = 1.1f;
         public const int MaxStraps = PlatformCargo.MaxStraps;
-        const float Half = WorldLayout.PlatformHalf;
+        /// <summary>平台半宽（默认 1.5 = 3 × 3 m；HoistLab 可以换小）。</summary>
+        public readonly float Half;
         const float Margin = 0.006f;                           // 碰撞盒比吸附格每边小一点，挨着放不会互相挤
 
         readonly Scene scene;
@@ -107,8 +109,10 @@ namespace FoundationPit.Game
         /// <summary>上一步的等效重力（平台局部坐标，m/s²）。</summary>
         public Vector3 GEff { get; private set; } = new Vector3(0f, -Hoist.G, 0f);
 
-        public PlatformPhysics(Transform platformView, string sceneName = "PlatformPhysics")
+        public PlatformPhysics(Transform platformView, string sceneName = "PlatformPhysics", float half = WorldLayout.PlatformHalf)
         {
+            Half = half;
+            N = Mathf.RoundToInt(2f * half / Sub);
             view = platformView;
             scene = SceneManager.CreateScene(sceneName + "_" + Random.Range(0, 1 << 30), new CreateSceneParameters(LocalPhysicsMode.Physics3D));
             ps = scene.GetPhysicsScene();
@@ -150,14 +154,14 @@ namespace FoundationPit.Game
             AddStatic("Console", new Vector3(-Half + 0.225f, 0.72f, 0f), new Vector3(0.45f, 1.44f, 1.0f));
             // 平台上方竖着穿过的东西：伸出去的木板和叠高的货不能压过去（会被挡住）
             for (int c = 0; c < 4; c++) // 四角吊缆：从吊耳一直往上
-                AddStatic("RopeCorner", new Vector3(Hoist.CornerX[c], 1.1f + 3f, Hoist.CornerZ[c]), new Vector3(0.05f, 6f, 0.05f));
+                AddStatic("RopeCorner", new Vector3(Mathf.Sign(Hoist.CornerX[c]) * Half, 1.1f + 3f, Mathf.Sign(Hoist.CornerZ[c]) * Half), new Vector3(0.05f, 6f, 0.05f));
             for (int sgn = -1; sgn <= 1; sgn += 2) // 稳绳：左右两边中点外侧，从上到下贯穿
             {
-                AddStatic("RopeGuide", new Vector3(sgn * 1.75f, 3f, 0f), new Vector3(0.04f, 8f, 0.04f));
-                AddStatic("LampPole", new Vector3(sgn * 1.35f, 1.7f, -1.45f), new Vector3(0.06f, 1.2f, 0.06f)); // 后边两角的灯柱
-                AddStatic("LampHead", new Vector3(sgn * 1.35f, 2.35f, -1.4f), new Vector3(0.25f, 0.2f, 0.18f));
+                AddStatic("RopeGuide", new Vector3(sgn * (Half + 0.25f), 3f, 0f), new Vector3(0.04f, 8f, 0.04f));
+                AddStatic("LampPole", new Vector3(sgn * (Half - 0.15f), 1.7f, -Half + 0.05f), new Vector3(0.06f, 1.2f, 0.06f)); // 后边两角的灯柱（和 HoistView 一致）
+                AddStatic("LampHead", new Vector3(sgn * (Half - 0.15f), 2.35f, -Half + 0.1f), new Vector3(0.25f, 0.2f, 0.18f));
             }
-            AddStatic("RopeCable", new Vector3(-1.4f, 1.6f + 2.4f, -0.3f), new Vector3(0.03f, 4.8f, 0.03f)); // 控制电缆：从控制台顶上往上
+            AddStatic("RopeCable", new Vector3(-Half + 0.1f, 1.6f + 2.4f, -0.3f), new Vector3(0.03f, 4.8f, 0.03f)); // 控制电缆：从控制台顶上往上
 
             // 站在平台上的人（运动学胶囊）：滑过来的货会被人挡住
             var p = new GameObject("PlayerProxy");
@@ -606,7 +610,7 @@ namespace FoundationPit.Game
         public void MassAndCenter(bool playerOn, float playerX, float playerZ, out float mass, out float cx, out float cz)
         {
             mass = ItemCatalog.ConsoleMass;
-            double sx = ItemCatalog.ConsoleMass * PlatformCargo.ConsoleX, sz = ItemCatalog.ConsoleMass * PlatformCargo.ConsoleZ;
+            double sx = ItemCatalog.ConsoleMass * (-Half + 0.25f), sz = 0.0; // 控制台在 −X 边中间
             foreach (var c in Items)
             {
                 var p = c.Body.worldCenterOfMass;
@@ -630,8 +634,8 @@ namespace FoundationPit.Game
             var colX = new float[N];
             var colZ = new float[N];
             // 控制台：−X 边中间（x 方向 0.45 m 宽 → 第 0..3 条；z 方向 1 m → 第 8..15 条）
-            for (int k = 0; k < 4; k++) colX[k] = 1.44f;
-            for (int k = 8; k < 16; k++) colZ[k] = 1.44f;
+            for (int k = 0; k < 4; k++) colX[k] = 1.44f;                                     // 控制台 x 方向 0.45 m
+            for (int k = Bin(-0.5f); k < Bin(0.5f); k++) colZ[k] = 1.44f;                    // z 方向 1 m
             foreach (var c in Items)
             {
                 var b = BoundsOf(c);
@@ -649,7 +653,7 @@ namespace FoundationPit.Game
             }
         }
 
-        static int Bin(float v) => Mathf.Clamp(Mathf.FloorToInt((v + Half) / Sub), 0, N - 1);
+        int Bin(float v) => Mathf.Clamp(Mathf.FloorToInt((v + Half) / Sub), 0, N - 1);
 
         // ---------------- 推进 ----------------
 

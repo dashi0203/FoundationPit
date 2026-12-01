@@ -97,6 +97,7 @@ Step closer — your hand can't reach it from here	再走近一点——手够�
 Sealed blast door	封死的防爆门
 It does not move. Warm air leaks around the seal. Somewhere behind it, a radio is playing.	纹丝不动。门缝里漏出暖风。门后面什么地方，有一台收音机在响。
 HoistLab ready. Pick an item on the left, aim at the deck, LMB to place.	HoistLab 准备好了。在左边选一种货，对准甲板，左键放下。
+Platform is now {0} × {0} m	平台换成了 {0} × {0} m
 Bump {0} m/s ({1} g)	撞了一下 {0} m/s（{1} g）
 {0} damaged {1}%	{0}损坏 {1}%
 A rail broke ({0})	护栏断了一截（{0}）
@@ -137,6 +138,7 @@ Surface wind (m/s)	地面风速（m/s）
 Blowing towards (°, 0 = the wall)	风吹去的方向（°，0 = 吹向坑壁）
 Gustiness	阵风
 Vent draught (0 = cold night, 1 = warm afternoon)	风巷的风（0 = 冷的夜里，1 = 暖的下午）
+Platform size	平台尺寸
 Deck	甲板
 Frost (slippery)	结霜（变滑）
 Running vibration ×	开车振动 ×

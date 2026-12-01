@@ -33,10 +33,16 @@ namespace FoundationPit.Game
 
         public static Vector3 HoistBase => new Vector3(WorldLayout.HoistX, 0f, WorldLayout.HoistZ);
 
-        public HoistView(Transform world, Hoist hoist, PlatformCargo cargo, AudioBank audio)
+        /// <summary>平台半宽（默认 1.5 = 3 × 3 m；HoistLab 可以换小）。前边（护栏门）到坑壁的距离保持不变：小平台的中心往坑壁挪 ZShift。</summary>
+        public readonly float Half;
+        public readonly float ZShift;
+
+        public HoistView(Transform world, Hoist hoist, PlatformCargo cargo, AudioBank audio, float half = WorldLayout.PlatformHalf)
         {
             this.hoist = hoist;
             this.cargo = cargo;
+            Half = half;
+            ZShift = WorldLayout.PlatformHalf - half;
 
             // ---- 井架 ----
             if (Models.Has("headframe"))
@@ -78,11 +84,12 @@ namespace FoundationPit.Game
             for (int g = 0; g < 2; g++)
             {
                 guides[g] = MakeLine(world, "GuideRope" + g, ropeMat, 0.026f, 3);
-                float x = g == 0 ? 1.75f : -1.75f;
-                guides[g].SetPosition(0, new Vector3(x, WorldLayout.SheaveHeight + 0.4f, WorldLayout.HoistZ));
-                guides[g].SetPosition(1, new Vector3(x, -WorldLayout.PitDepth + 0.8f, WorldLayout.HoistZ));
-                guides[g].SetPosition(2, new Vector3(x, -WorldLayout.PitDepth + 0.8f, WorldLayout.HoistZ));
-                var w = MeshKit.MakeBox("GuideWeight" + g, new Vector3(0.6f, 0.9f, 0.6f), Mats.Solid(new Color(0.3f, 0.3f, 0.32f)), world, new Vector3(x, -WorldLayout.PitDepth + 0.45f, WorldLayout.HoistZ), true);
+                float x = g == 0 ? Half + 0.25f : -Half - 0.25f;
+                float gz = WorldLayout.HoistZ + ZShift;
+                guides[g].SetPosition(0, new Vector3(x, WorldLayout.SheaveHeight + 0.4f, gz));
+                guides[g].SetPosition(1, new Vector3(x, -WorldLayout.PitDepth + 0.8f, gz));
+                guides[g].SetPosition(2, new Vector3(x, -WorldLayout.PitDepth + 0.8f, gz));
+                var w = MeshKit.MakeBox("GuideWeight" + g, new Vector3(0.6f, 0.9f, 0.6f), Mats.Solid(new Color(0.3f, 0.3f, 0.32f)), world, new Vector3(x, -WorldLayout.PitDepth + 0.45f, gz), true);
             }
             cable = MakeLine(world, "ControlCable", Mats.Solid(new Color(0.08f, 0.09f, 0.08f)), 0.02f, 4);
             MeshKit.Make("CableReel", MeshKit.Cylinder(0.6f, 0.5f, 14), Mats.Solid(new Color(0.35f, 0.3f, 0.22f)), world, new Vector3(3.5f, 0.7f, WorldLayout.WinchHouseZ - 2f), Quaternion.Euler(0f, 0f, 90f), true);
@@ -93,21 +100,22 @@ namespace FoundationPit.Game
             var rb = Platform.gameObject.AddComponent<Rigidbody>();
             rb.isKinematic = true;
             rb.interpolation = RigidbodyInterpolation.None;
-            if (Models.Has("platform")) Models.Spawn("platform", Platform, Vector3.zero, Quaternion.identity, Vector3.one, Color.gray);
-            else BuildPlaceholderPlatform(Platform);
+            if (Mathf.Approximately(Half, WorldLayout.PlatformHalf) && Models.Has("platform")) Models.Spawn("platform", Platform, Vector3.zero, Quaternion.identity, Vector3.one, Color.gray);
+            else BuildPlaceholderPlatform(Platform, Half); // 模型是 3 × 3 的；别的尺寸用代码拼甲板
 
             var invisible = (Material)null;
-            Deck = AddCollider(Platform, "DeckCollider", new Vector3(3f, 0.25f, 3f), new Vector3(0f, -0.125f, 0f), invisible);
-            AddCollider(Platform, "RailBack", new Vector3(3f, 1.1f, 0.06f), new Vector3(0f, 0.55f, -1.5f), invisible);
-            AddCollider(Platform, "RailLeft", new Vector3(0.06f, 1.1f, 3f), new Vector3(1.5f, 0.55f, 0f), invisible);
-            AddCollider(Platform, "RailRight", new Vector3(0.06f, 1.1f, 3f), new Vector3(-1.5f, 0.55f, 0f), invisible);
-            AddCollider(Platform, "RailFrontL", new Vector3(1f, 1.1f, 0.06f), new Vector3(1f, 0.55f, 1.5f), invisible);
-            AddCollider(Platform, "RailFrontR", new Vector3(1f, 1.1f, 0.06f), new Vector3(-1f, 0.55f, 1.5f), invisible);
+            float side = 2f * Half, frontRun = Half - 0.5f;
+            Deck = AddCollider(Platform, "DeckCollider", new Vector3(side, 0.25f, side), new Vector3(0f, -0.125f, 0f), invisible);
+            AddCollider(Platform, "RailBack", new Vector3(side, 1.1f, 0.06f), new Vector3(0f, 0.55f, -Half), invisible);
+            AddCollider(Platform, "RailLeft", new Vector3(0.06f, 1.1f, side), new Vector3(Half, 0.55f, 0f), invisible);
+            AddCollider(Platform, "RailRight", new Vector3(0.06f, 1.1f, side), new Vector3(-Half, 0.55f, 0f), invisible);
+            AddCollider(Platform, "RailFrontL", new Vector3(frontRun, 1.1f, 0.06f), new Vector3(0.5f + frontRun * 0.5f, 0.55f, Half), invisible);
+            AddCollider(Platform, "RailFrontR", new Vector3(frontRun, 1.1f, 0.06f), new Vector3(-0.5f - frontRun * 0.5f, 0.55f, Half), invisible);
 
             // 护栏门：铰链在 x = +0.5，往外（停靠平台那边）转 90° 打开，不占甲板；碰撞体一直开着（开着也能对准它关上）
             Gate = new GameObject("Gate").transform;
             Gate.SetParent(Platform, false);
-            Gate.localPosition = new Vector3(0.5f, 0f, 1.5f);
+            Gate.localPosition = new Vector3(0.5f, 0f, Half);
             var yellow = Mats.Solid(new Color(0.78f, 0.62f, 0.12f));
             MeshKit.MakeBox("Rail1", new Vector3(1f, 0.05f, 0.05f), yellow, Gate, new Vector3(-0.5f, 0.55f, 0f), false);
             MeshKit.MakeBox("Rail2", new Vector3(1f, 0.05f, 0.05f), yellow, Gate, new Vector3(-0.5f, 1.07f, 0f), false);
@@ -120,13 +128,14 @@ namespace FoundationPit.Game
             gateCollider = gc;
 
             Console = new ConsoleView(Platform, hoist, audio);
+            Console.Root.localPosition = new Vector3(WorldLayout.PlatformHalf - Half, 0f, 0f); // 控制台贴着 −X 边（它自己的坐标是按 3 × 3 写的）
 
             // 探照灯：后边两角高处，照向坑壁 / 停靠层；控制台上一盏小灯
             for (int i = 0; i < 2; i++)
             {
-                float x = i == 0 ? 1.35f : -1.35f;
-                MeshKit.MakeBox("FloodPole" + i, new Vector3(0.06f, 1.2f, 0.06f), Mats.Solid(new Color(0.3f, 0.3f, 0.3f)), Platform, new Vector3(x, 1.7f, -1.45f), false);
-                var head = MeshKit.MakeBox("FloodHead" + i, new Vector3(0.25f, 0.2f, 0.18f), Mats.Emissive(new Color(0.2f, 0.2f, 0.2f), new Color(1f, 0.9f, 0.7f) * 1.5f), Platform, new Vector3(x, 2.35f, -1.4f), false);
+                float x = i == 0 ? Half - 0.15f : -Half + 0.15f;
+                MeshKit.MakeBox("FloodPole" + i, new Vector3(0.06f, 1.2f, 0.06f), Mats.Solid(new Color(0.3f, 0.3f, 0.3f)), Platform, new Vector3(x, 1.7f, -Half + 0.05f), false);
+                var head = MeshKit.MakeBox("FloodHead" + i, new Vector3(0.25f, 0.2f, 0.18f), Mats.Emissive(new Color(0.2f, 0.2f, 0.2f), new Color(1f, 0.9f, 0.7f) * 1.5f), Platform, new Vector3(x, 2.35f, -Half + 0.1f), false);
                 var lg = new GameObject("Flood" + i);
                 lg.transform.SetParent(Platform, false);
                 lg.transform.localPosition = new Vector3(x, 2.35f, -1.3f);
@@ -165,8 +174,8 @@ namespace FoundationPit.Game
             Update(0f, 0f);
         }
 
-        static Vector3 SheaveCenter(int c) =>
-            new Vector3(WorldLayout.HoistX + Hoist.CornerX[c], WorldLayout.SheaveHeight + 0.25f, WorldLayout.HoistZ + Hoist.CornerZ[c] + 0.45f);
+        Vector3 SheaveCenter(int c) =>
+            new Vector3(WorldLayout.HoistX + Mathf.Sign(Hoist.CornerX[c]) * Half, WorldLayout.SheaveHeight + 0.25f, WorldLayout.HoistZ + ZShift + Mathf.Sign(Hoist.CornerZ[c]) * Half + 0.45f);
 
         static LineRenderer MakeLine(Transform parent, string name, Material m, float width, int points)
         {
@@ -259,23 +268,26 @@ namespace FoundationPit.Game
             MeshKit.MakeBox("CrossBeam", new Vector3(9.4f, 0.5f, 0.5f), steel, root, new Vector3(0f, 21.7f, 10f), true);
         }
 
-        static void BuildPlaceholderPlatform(Transform p)
+        static void BuildPlaceholderPlatform(Transform p, float h)
         {
-            MeshKit.MakeBox("Deck", new Vector3(3f, 0.25f, 3f), Mats.Textured("tex_checker_plate", new Color(0.38f, 0.37f, 0.35f)), p, new Vector3(0f, -0.125f, 0f), false, 0.5f);
+            float side = 2f * h, fr = h - 0.5f;
+            MeshKit.MakeBox("Deck", new Vector3(side, 0.25f, side), Mats.Textured("tex_checker_plate", new Color(0.38f, 0.37f, 0.35f)), p, new Vector3(0f, -0.125f, 0f), false, 0.5f);
             var y = Mats.Solid(new Color(0.75f, 0.6f, 0.12f));
-            MeshKit.MakeBox("RailBack", new Vector3(3f, 0.05f, 0.05f), y, p, new Vector3(0f, 1.08f, -1.5f), false);
-            MeshKit.MakeBox("RailLeft", new Vector3(0.05f, 0.05f, 3f), y, p, new Vector3(1.5f, 1.08f, 0f), false);
-            MeshKit.MakeBox("RailRight", new Vector3(0.05f, 0.05f, 3f), y, p, new Vector3(-1.5f, 1.08f, 0f), false);
-            MeshKit.MakeBox("RailFrontL", new Vector3(1f, 0.05f, 0.05f), y, p, new Vector3(1f, 1.08f, 1.5f), false);
-            MeshKit.MakeBox("RailFrontR", new Vector3(1f, 0.05f, 0.05f), y, p, new Vector3(-1f, 1.08f, 1.5f), false);
+            MeshKit.MakeBox("RailBack", new Vector3(side, 0.05f, 0.05f), y, p, new Vector3(0f, 1.08f, -h), false);
+            MeshKit.MakeBox("RailLeft", new Vector3(0.05f, 0.05f, side), y, p, new Vector3(h, 1.08f, 0f), false);
+            MeshKit.MakeBox("RailRight", new Vector3(0.05f, 0.05f, side), y, p, new Vector3(-h, 1.08f, 0f), false);
+            MeshKit.MakeBox("RailFrontL", new Vector3(fr, 0.05f, 0.05f), y, p, new Vector3(0.5f + fr * 0.5f, 1.08f, h), false);
+            MeshKit.MakeBox("RailFrontR", new Vector3(fr, 0.05f, 0.05f), y, p, new Vector3(-0.5f - fr * 0.5f, 1.08f, h), false);
             for (int i = 0; i < 4; i++)
-                MeshKit.MakeBox("Post" + i, new Vector3(0.07f, 1.1f, 0.07f), y, p, new Vector3(Hoist.CornerX[i], 0.55f, Hoist.CornerZ[i]), false);
+                MeshKit.MakeBox("Post" + i, new Vector3(0.07f, 1.1f, 0.07f), y, p, new Vector3(Mathf.Sign(Hoist.CornerX[i]) * h, 0.55f, Mathf.Sign(Hoist.CornerZ[i]) * h), false);
+            // 0.5 m 一格的黄线（从边往里画，2 × 2 就是 4 × 4 格）
             var grid = Mats.Solid(new Color(0.8f, 0.66f, 0.15f));
-            for (int i = 1; i < 6; i++)
+            int n = Mathf.RoundToInt(side / 0.5f);
+            for (int i = 1; i < n; i++)
             {
-                float o = -1.5f + i * 0.5f;
-                MeshKit.MakeBox("GridX" + i, new Vector3(0.015f, 0.003f, 3f), grid, p, new Vector3(o, 0.002f, 0f), false);
-                MeshKit.MakeBox("GridZ" + i, new Vector3(3f, 0.003f, 0.015f), grid, p, new Vector3(0f, 0.002f, o), false);
+                float o = -h + i * 0.5f;
+                MeshKit.MakeBox("GridX" + i, new Vector3(0.015f, 0.003f, side), grid, p, new Vector3(o, 0.002f, 0f), false);
+                MeshKit.MakeBox("GridZ" + i, new Vector3(side, 0.003f, 0.015f), grid, p, new Vector3(0f, 0.002f, o), false);
             }
         }
 
@@ -306,7 +318,7 @@ namespace FoundationPit.Game
             return false;
         }
 
-        public Vector3 CornerWorld(int c) => Platform.TransformPoint(new Vector3(Hoist.CornerX[c], 1.1f, Hoist.CornerZ[c]));
+        public Vector3 CornerWorld(int c) => Platform.TransformPoint(new Vector3(Mathf.Sign(Hoist.CornerX[c]) * Half, 1.1f, Mathf.Sign(Hoist.CornerZ[c]) * Half));
 
         public void SetGate(bool open)
         {
@@ -318,7 +330,7 @@ namespace FoundationPit.Game
         {
             // 平台位置 / 倾斜：TiltX > 0 = +x 一侧低（绕 z 轴负转），TiltZ > 0 = +z 一侧低（绕 x 轴正转）
             float sx = Sway != null ? Sway.X : 0f, sz = Sway != null ? Sway.Z : 0f;
-            Platform.position = new Vector3(WorldLayout.HoistX + sx, -hoist.Depth, WorldLayout.HoistZ + sz);
+            Platform.position = new Vector3(WorldLayout.HoistX + sx, -hoist.Depth, WorldLayout.HoistZ + ZShift + sz);
             Platform.rotation = Quaternion.Euler(Mathf.Atan(hoist.TiltZ) * Mathf.Rad2Deg, 0f, -Mathf.Atan(hoist.TiltX) * Mathf.Rad2Deg);
 
             gateAngle = Mathf.MoveTowards(gateAngle, cargo.GateOpen ? 90f : 0f, dt * 220f); // + = 往外开
@@ -327,9 +339,9 @@ namespace FoundationPit.Game
             // 稳绳：有导向时从井架经过平台的导向套折一下再到井底重锤；断开导向（开发者菜单）时笔直
             for (int g = 0; g < 2; g++)
             {
-                float gx = g == 0 ? 1.75f : -1.75f;
-                var top = new Vector3(gx, WorldLayout.SheaveHeight + 0.4f, WorldLayout.HoistZ);
-                var bottom = new Vector3(gx, -WorldLayout.PitDepth + 0.8f, WorldLayout.HoistZ);
+                float gx = g == 0 ? Half + 0.25f : -Half - 0.25f;
+                var top = new Vector3(gx, WorldLayout.SheaveHeight + 0.4f, WorldLayout.HoistZ + ZShift);
+                var bottom = new Vector3(gx, -WorldLayout.PitDepth + 0.8f, WorldLayout.HoistZ + ZShift);
                 bool through = Sway != null && Sway.Guided;
                 guides[g].SetPosition(0, top);
                 guides[g].SetPosition(1, through ? Platform.TransformPoint(new Vector3(gx, 0.3f, 0f)) : Vector3.Lerp(top, bottom, 0.5f));

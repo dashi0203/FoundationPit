@@ -88,6 +88,11 @@ namespace FoundationPit.Sim
 
         public float Mass;               // 吊着的总质量（kg，不含钢缆）
 
+        /// <summary>平台半宽（m）。吊点在 (±Half, ±Half)。默认 1.5（3 × 3 m）；HoistLab 里可以换成 0.75–1.5 试手感。</summary>
+        public float Half = WorldLayout.PlatformHalf;
+        public float CornerXAt(int c) => Math.Sign(CornerX[c]) * Half;
+        public float CornerZAt(int c) => Math.Sign(CornerZ[c]) * Half;
+
         /// <summary>
         /// "咯噔"的强度（0 = 关，默认；HoistLab 里调）：钢缆接头 / 卷筒换层过天轮时，平台竖直方向猛地一顿，顺带歪一下。
         /// 每走 0.5–1.4 m 一下，开得越快越密、越重（3 挡约 0.1 m/s 的速度突变）。Events 里是 Knock（Amount = 速度突变 m/s）。
@@ -331,14 +336,14 @@ namespace FoundationPit.Sim
             // 货的质心要和平台自重（在中心）合起来
             cx *= cargoMass / Math.Max(1f, Mass);
             cz *= cargoMass / Math.Max(1f, Mass);
-            float a2 = WorldLayout.PlatformHalf * WorldLayout.PlatformHalf;
+            float a2 = Half * Half;
             int alive = 0;
             for (int c = 0; c < 4; c++) if (!Snapped[c]) alive++;
             float sum = 0f;
             for (int c = 0; c < 4; c++)
             {
                 if (Snapped[c]) { Tension[c] = 0f; continue; }
-                float f = W / 4f * (1f + cx * CornerX[c] / a2 + cz * CornerZ[c] / a2);
+                float f = W / 4f * (1f + cx * CornerXAt(c) / a2 + cz * CornerZAt(c) / a2);
                 Tension[c] = Math.Max(0.02f * W, f);
                 sum += Tension[c];
             }
@@ -362,8 +367,8 @@ namespace FoundationPit.Sim
             }
 
             // ---- 倾斜 ----
-            float px = 0.5f * ((Stretch[0] + Stretch[3]) - (Stretch[1] + Stretch[2])) / (2f * WorldLayout.PlatformHalf); // +x 一侧的两角伸长多 → +x 低
-            float pz = 0.5f * ((Stretch[0] + Stretch[1]) - (Stretch[2] + Stretch[3])) / (2f * WorldLayout.PlatformHalf);
+            float px = 0.5f * ((Stretch[0] + Stretch[3]) - (Stretch[1] + Stretch[2])) / (2f * Half); // +x 一侧的两角伸长多 → +x 低
+            float pz = 0.5f * ((Stretch[0] + Stretch[1]) - (Stretch[2] + Stretch[3])) / (2f * Half);
             TargetTiltX = Clamp(px, -0.6f, 0.6f);
             TargetTiltZ = Clamp(pz, -0.6f, 0.6f);
             for (int c = 0; c < 4; c++)
