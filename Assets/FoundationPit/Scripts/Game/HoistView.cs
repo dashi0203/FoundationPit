@@ -288,7 +288,7 @@ namespace FoundationPit.Game
             var inv = Mats.Invisible();
             foreach (var r in Platform.GetComponentsInChildren<MeshRenderer>(true))
             {
-                if (r.transform.IsChildOf(Console.Root) || r.transform.IsChildOf(Gate)) continue;
+                if (r.transform.IsChildOf(Console.Root) || r.transform.IsChildOf(Gate) || UnderRailVisuals(r.transform)) continue;
                 var ms = r.sharedMaterials;
                 bool any = false;
                 for (int i = 0; i < ms.Length; i++)
@@ -297,6 +297,13 @@ namespace FoundationPit.Game
             }
             foreach (Transform t in Platform)
                 if ((t.name.StartsWith("Rail") || t.name.StartsWith("Post")) && t.GetComponent<Collider>() == null) t.gameObject.SetActive(false);
+        }
+
+        /// <summary>PlatformPhysics 自己搭的护栏（RailVisuals 下面）也是黄漆，不能一起藏掉。</summary>
+        static bool UnderRailVisuals(Transform t)
+        {
+            for (; t != null; t = t.parent) if (t.name == "RailVisuals") return true;
+            return false;
         }
 
         public Vector3 CornerWorld(int c) => Platform.TransformPoint(new Vector3(Hoist.CornerX[c], 1.1f, Hoist.CornerZ[c]));

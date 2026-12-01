@@ -58,8 +58,8 @@ namespace FoundationPit.Game
             hoist = new Hoist(teleportDepth) { Power = true, UpClipDepth = 0f, DownClipDepth = 148f };
             prevDepth = hoist.Depth;
             hoistView = new HoistView(world, hoist, new PlatformCargo(), audio) { Sway = sway };
+            hoistView.HideModelRails(); // 先藏掉模型自带的护栏，再让 PlatformPhysics 按段搭会断的护栏（顺序反了会把新护栏也藏掉）
             phys = new PlatformPhysics(hoistView.Platform, "LabPlatform");
-            hoistView.HideModelRails(); // 换成 PlatformPhysics 按段搭的、会断的护栏
             BuildWall();
 
             var camGo = new GameObject("LabCamera");
