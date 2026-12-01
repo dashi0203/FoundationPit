@@ -31,6 +31,7 @@ namespace FoundationPit.Game
         float timeScale = 1f, acc, simTime, draft = 0.5f, vibration = 1f;
         Transform comMark;
         float platformHalf = WorldLayout.PlatformHalf, pendingHalf = -1f; // 平台半宽：1.5 = 3 × 3 m
+        RailStyle railStyle = RailStyle.ToeOnly; // 默认没有护栏，只有 10 cm 踢脚板（2026-12-01 用户定试这个）
         bool paused, follow = true;
         int stepRequests;
         float yaw, pitch;
@@ -106,6 +107,7 @@ namespace FoundationPit.Game
             hoistView = new HoistView(world, hoist, new PlatformCargo(), audio, platformHalf) { Sway = sway };
             hoistView.HideModelRails(); // 先藏掉模型自带的护栏，再让 PlatformPhysics 按段搭会断的护栏（顺序反了会把新护栏也藏掉）
             phys = new PlatformPhysics(hoistView.Platform, "LabPlatform", platformHalf);
+            SetRailStyle(railStyle);
             BuildWall();
             // 重心标记（货 + 控制台，投影在甲板上）
             comMark = new GameObject("ComMark").transform;
@@ -117,7 +119,7 @@ namespace FoundationPit.Game
 
         void Rebuild(float half)
         {
-            bool gateOpen = phys.GateOpen, solid = phys.SolidRails;
+            bool gateOpen = phys.HasRails && phys.GateOpen;
             float frost = phys.Frost;
             int level = phys.RailLevel;
             phys.Destroy();
@@ -129,7 +131,7 @@ namespace FoundationPit.Game
             BuildPlatform();
             if (walking) player.Teleport(hoistView.Platform.TransformPoint(new Vector3(0.2f, 0.05f, 0.2f)), yaw);
             phys.Frost = frost;
-            phys.SolidRails = solid;
+            SetRailStyle(railStyle);
             phys.RailLevel = level;
             if (gateOpen) { phys.GateOpen = true; hoistView.SetGate(true); }
             Log(Loc.F("Platform is now {0} × {0} m", (2f * half).ToString("0.##")));
@@ -559,8 +561,17 @@ namespace FoundationPit.Game
             }
         }
 
+        void SetRailStyle(RailStyle st)
+        {
+            railStyle = st;
+            phys.Style = st;
+            hoistView.SetRails(st != RailStyle.ToeOnly);
+            if (st != RailStyle.ToeOnly) hoistView.SetGate(phys.GateOpen);
+        }
+
         void ToggleGate()
         {
+            if (!phys.HasRails) { Log(Loc.T("No rails, no gate")); return; }
             bool open = !phys.GateOpen;
             phys.GateOpen = open;
             hoistView.SetGate(open);
@@ -606,14 +617,18 @@ namespace FoundationPit.Game
         void BoardShelf()
         {
             var board = ItemCatalog.Get("long_board");
+            var crate = ItemCatalog.Get("crate");
             float zb = -platformHalf * 0.5f, hh = platformHalf;
-            if (!phys.PlacementPose(board, 0, new Vector3(0f, 1.2f, zb), out var pos, out var q, out string why)) { Log(why); return; }
+            // 两个周转箱当支撑（左右靠边），长木板从上面放下去架在箱子上（有护栏时会架在扶手上），两头伸出平台
+            foreach (float sx in new[] { -1f, 1f })
+                if (phys.PlacementPose(crate, 0, new Vector3(sx * (hh - 0.25f), 0f, zb), out var cp, out var cq, out _)) phys.Spawn(crate, cp, cq);
+            if (!phys.PlacementPose(board, 0, new Vector3(0f, 3f, zb), out var pos, out var q, out string why)) { Log(why); return; }
             phys.Spawn(board, pos, q);
             int placed = 0;
-            foreach (var (id, x) in new[] { ("crate", -hh + 0.5f), ("tinned_food", 0.1f), ("typewriter", hh - 0.7f), ("brass_valve", hh + 0.05f) })
+            foreach (var (id, x) in new[] { ("tinned_food", -hh + 0.4f), ("typewriter", 0.1f), ("firebricks", hh - 0.5f), ("brass_valve", hh + 0.05f) })
             {
                 var def = ItemCatalog.Get(id);
-                if (phys.PlacementPose(def, 0, new Vector3(x, 1.3f, zb), out var p2, out var q2, out _)) { phys.Spawn(def, p2, q2); placed++; }
+                if (phys.PlacementPose(def, 0, new Vector3(x, 3f, zb), out var p2, out var q2, out _)) { phys.Spawn(def, p2, q2); placed++; }
             }
             Log(Loc.F("Board shelf: {0} items on it", placed));
         }
@@ -733,8 +748,11 @@ namespace FoundationPit.Game
             Header(Loc.T("Deck"));
             phys.Frost = Slider(Loc.T("Frost (slippery)"), phys.Frost, 0f, 1f, "F2");
             vibration = Slider(Loc.T("Running vibration ×"), vibration, 0f, 3f, "F2");
-            phys.SolidRails = GUILayout.Toggle(phys.SolidRails, Loc.T("Solid rails (old, for comparison)"));
-            if (GUILayout.Button(Loc.F("Gate: {0}  (G)", phys.GateOpen ? Loc.T("open") : Loc.T("closed")))) ToggleGate();
+            GUILayout.BeginHorizontal();
+            foreach (var (st, label) in new[] { (RailStyle.ToeOnly, Loc.T("No rails (toe board)")), (RailStyle.Pipe, Loc.T("Pipe rails")), (RailStyle.Solid, Loc.T("Solid rails")) })
+                if (GUILayout.Button((railStyle == st ? "● " : "") + label) && railStyle != st) SetRailStyle(st);
+            GUILayout.EndHorizontal();
+            if (phys.HasRails && GUILayout.Button(Loc.F("Gate: {0}  (G)", phys.GateOpen ? Loc.T("open") : Loc.T("closed")))) ToggleGate();
 
             Header(Loc.T("Rails"));
             GUILayout.BeginHorizontal();

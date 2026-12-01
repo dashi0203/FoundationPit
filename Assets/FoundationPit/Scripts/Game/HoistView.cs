@@ -134,8 +134,9 @@ namespace FoundationPit.Game
             for (int i = 0; i < 2; i++)
             {
                 float x = i == 0 ? Half - 0.15f : -Half + 0.15f;
-                MeshKit.MakeBox("FloodPole" + i, new Vector3(0.06f, 1.2f, 0.06f), Mats.Solid(new Color(0.3f, 0.3f, 0.3f)), Platform, new Vector3(x, 1.7f, -Half + 0.05f), false);
-                var head = MeshKit.MakeBox("FloodHead" + i, new Vector3(0.25f, 0.2f, 0.18f), Mats.Emissive(new Color(0.2f, 0.2f, 0.2f), new Color(1f, 0.9f, 0.7f) * 1.5f), Platform, new Vector3(x, 2.35f, -Half + 0.1f), false);
+                // 灯柱立在甲板框架外侧（不占甲板格子、不靠护栏撑着），从框架底一直到 2.3 m
+                MeshKit.MakeBox("FloodPole" + i, new Vector3(0.06f, 2.55f, 0.06f), Mats.Solid(new Color(0.3f, 0.3f, 0.3f)), Platform, new Vector3(x, 1.025f, -Half - 0.05f), false);
+                var head = MeshKit.MakeBox("FloodHead" + i, new Vector3(0.25f, 0.2f, 0.18f), Mats.Emissive(new Color(0.2f, 0.2f, 0.2f), new Color(1f, 0.9f, 0.7f) * 1.5f), Platform, new Vector3(x, 2.35f, -Half + 0.02f), false);
                 var lg = new GameObject("Flood" + i);
                 lg.transform.SetParent(Platform, false);
                 lg.transform.localPosition = new Vector3(x, 2.35f, -1.3f);
@@ -318,7 +319,24 @@ namespace FoundationPit.Game
             return false;
         }
 
-        public Vector3 CornerWorld(int c) => Platform.TransformPoint(new Vector3(Mathf.Sign(Hoist.CornerX[c]) * Half, 1.1f, Mathf.Sign(Hoist.CornerZ[c]) * Half));
+        /// <summary>吊缆挂在哪：有护栏时在角柱顶（1.1 m）；没有护栏时在甲板四角外侧的吊耳上。</summary>
+        public Vector3 CornerWorld(int c) => Platform.TransformPoint(HasRails
+            ? new Vector3(Mathf.Sign(Hoist.CornerX[c]) * Half, 1.1f, Mathf.Sign(Hoist.CornerZ[c]) * Half)
+            : new Vector3(Mathf.Sign(Hoist.CornerX[c]) * (Half + 0.05f), 0.05f, Mathf.Sign(Hoist.CornerZ[c]) * (Half + 0.05f)));
+
+        public bool HasRails { get; private set; } = true;
+
+        /// <summary>
+        /// 没有护栏（HoistLab 的"只有踢脚板"）：关掉人用的护栏碰撞体（不然是一圈看不见的墙）和护栏门，吊缆改挂在甲板四角外侧。
+        /// 平台模型 / 占位盒子的护栏画面由 HideModelRails 藏掉。
+        /// </summary>
+        public void SetRails(bool on)
+        {
+            HasRails = on;
+            foreach (Transform t in Platform)
+                if (t.name.StartsWith("Rail") && t.GetComponent<Collider>() != null) t.GetComponent<Collider>().enabled = on;
+            Gate.gameObject.SetActive(on);
+        }
 
         public void SetGate(bool open)
         {

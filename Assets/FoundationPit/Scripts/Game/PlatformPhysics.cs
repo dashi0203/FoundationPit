@@ -30,6 +30,9 @@ namespace FoundationPit.Game
 
     public enum PhysEventKind { Hit, Damaged, FellOut, RailBroken }
 
+    /// <summary>护栏：只有 10 cm 踢脚板（没有护栏，HoistLab 默认）/ 照模型的管子护栏 / 一整圈实心墙（对比用）。</summary>
+    public enum RailStyle { ToeOnly, Pipe, Solid }
+
     /// <summary>一段会断的护栏（两根立柱之间的踢脚板 / 中横杆 / 扶手）：耐久在 Sim.RailPart，碰撞体在局部物理场景，画面挂在平台下面。</summary>
     public sealed class RailSeg
     {
@@ -93,7 +96,11 @@ namespace FoundationPit.Game
         readonly PhysicsScene ps;
         readonly Transform view;                               // 主场景里的平台（画面挂在它下面）
         readonly GameObject staticRoot;
-        readonly GameObject gateRoot, solidRails, pipeRails, gateSolid, gatePipe;
+        readonly GameObject gateRoot, solidRails, pipeRails, gateSolid, gatePipe, toeRails;
+        readonly Transform toeVisuals;
+        readonly Collider[] ropeCols = new Collider[4];
+        RailStyle style = RailStyle.Pipe;
+        public const float ToeHeight = 0.1f;
         readonly Transform railVisuals;
         public readonly List<RailSeg> Rails = new List<RailSeg>();
         readonly Dictionary<Collider, RailSeg> railByCol = new Dictionary<Collider, RailSeg>();
@@ -159,19 +166,35 @@ namespace FoundationPit.Game
             AddStatic("GateTop", new Vector3(0f, 1.07f, Half + 0.025f), new Vector3(1f, 0.05f, 0.05f), gatePipe);
             gateSolid = Group("GateSolid", gateRoot);
             AddStatic("Gate", new Vector3(0f, h * 0.5f, Half + t * 0.5f), new Vector3(1f, h, t), gateSolid);
-            SolidRails = false;
+            // 只有踢脚板：一圈 10 cm 高的挡板（连前边也是，没有门），人一步就跨过去
+            toeRails = Group("ToeRails");
+            toeVisuals = new GameObject("ToeVisuals").transform;
+            toeVisuals.SetParent(view, false);
+            foreach (var (c, sz) in new[]
+            {
+                (new Vector3(0f, 0.06f, -Half - 0.006f), new Vector3(2f * Half + 0.024f, ToeHeight, 0.012f)),
+                (new Vector3(0f, 0.06f, Half + 0.006f), new Vector3(2f * Half + 0.024f, ToeHeight, 0.012f)),
+                (new Vector3(Half + 0.006f, 0.06f, 0f), new Vector3(0.012f, ToeHeight, 2f * Half)),
+                (new Vector3(-Half - 0.006f, 0.06f, 0f), new Vector3(0.012f, ToeHeight, 2f * Half)),
+            })
+            {
+                AddStatic("ToeBoard", c, sz, toeRails);
+                MeshKit.MakeBox("ToeBoard", sz, RailMat, toeVisuals, c, false);
+            }
             // 控制台：−X 边中间（PlatformCargo.IsConsoleCell 同一个位置）
             AddStatic("Console", new Vector3(-Half + 0.225f, 0.72f, 0f), new Vector3(0.45f, 1.44f, 1.0f));
             // 平台上方竖着穿过的东西：伸出去的木板和叠高的货不能压过去（会被挡住）
             for (int c = 0; c < 4; c++) // 四角吊缆：从吊耳一直往上
-                AddStatic("RopeCorner", new Vector3(Mathf.Sign(Hoist.CornerX[c]) * Half, 1.1f + 3f, Mathf.Sign(Hoist.CornerZ[c]) * Half), new Vector3(0.05f, 6f, 0.05f));
+                ropeCols[c] = AddStatic("RopeCorner", Vector3.zero, new Vector3(0.05f, 6f, 0.05f)); // 位置跟着护栏样式（PlaceRopes）
             for (int sgn = -1; sgn <= 1; sgn += 2) // 稳绳：左右两边中点外侧，从上到下贯穿
             {
                 AddStatic("RopeGuide", new Vector3(sgn * (Half + 0.25f), 3f, 0f), new Vector3(0.04f, 8f, 0.04f));
-                AddStatic("LampPole", new Vector3(sgn * (Half - 0.15f), 1.7f, -Half + 0.05f), new Vector3(0.06f, 1.2f, 0.06f)); // 后边两角的灯柱（和 HoistView 一致）
-                AddStatic("LampHead", new Vector3(sgn * (Half - 0.15f), 2.35f, -Half + 0.1f), new Vector3(0.25f, 0.2f, 0.18f));
+                // 后边两角的灯柱：立在甲板框架外侧（不占甲板格子），从框架底一直到 2.3 m（和 HoistView 一致）
+                AddStatic("LampPole", new Vector3(sgn * (Half - 0.15f), 1.025f, -Half - 0.05f), new Vector3(0.06f, 2.55f, 0.06f));
+                AddStatic("LampHead", new Vector3(sgn * (Half - 0.15f), 2.35f, -Half + 0.02f), new Vector3(0.25f, 0.2f, 0.18f));
             }
             AddStatic("RopeCable", new Vector3(-Half + 0.1f, 1.6f + 2.4f, -0.3f), new Vector3(0.03f, 4.8f, 0.03f)); // 控制电缆：从控制台顶上往上
+            Style = RailStyle.Pipe; // 默认照模型的管子护栏（HoistLab 会换成只有踢脚板）
 
             // 站在平台上的人（运动学胶囊）：滑过来的货会被人挡住
             var p = new GameObject("PlayerProxy");
@@ -317,17 +340,45 @@ namespace FoundationPit.Game
             set => gateRoot.SetActive(!value);
         }
 
-        /// <summary>true = 一整圈实心护栏（货永远出不去，2026-12-01 第一版）；false = 照模型的管子护栏（默认）。</summary>
-        public bool SolidRails
+        /// <summary>护栏样式。ToeOnly = 没有护栏，只有一圈 10 cm 踢脚板（没有门、货靠边就真的会掉下去，2026-12-01 用户定试这个）。</summary>
+        public RailStyle Style
         {
-            get => solidRails.activeSelf;
+            get => style;
             set
             {
-                solidRails.SetActive(value);
-                pipeRails.SetActive(!value);
-                gateSolid.SetActive(value);
-                gatePipe.SetActive(!value);
+                style = value;
+                solidRails.SetActive(value == RailStyle.Solid);
+                pipeRails.SetActive(value == RailStyle.Pipe);
+                toeRails.SetActive(value == RailStyle.ToeOnly);
+                gateRoot.SetActive(value != RailStyle.ToeOnly);
+                gateSolid.SetActive(value == RailStyle.Solid);
+                gatePipe.SetActive(value == RailStyle.Pipe);
+                railVisuals.gameObject.SetActive(value != RailStyle.ToeOnly);
+                toeVisuals.gameObject.SetActive(value == RailStyle.ToeOnly);
+                PlaceRopes();
             }
+        }
+
+        public bool HasRails => style != RailStyle.ToeOnly;
+
+        /// <summary>吊缆：有护栏时挂在角柱顶（1.1 m）往上；没有护栏时挂在甲板四角外侧的吊耳上（不挡角上的格子）。</summary>
+        void PlaceRopes()
+        {
+            for (int c = 0; c < 4; c++)
+            {
+                float sx = Mathf.Sign(Hoist.CornerX[c]), sz = Mathf.Sign(Hoist.CornerZ[c]);
+                var col = (BoxCollider)ropeCols[c];
+                if (HasRails) col.transform.localPosition = new Vector3(sx * Half, 1.1f + 3f, sz * Half);
+                else col.transform.localPosition = new Vector3(sx * (Half + 0.05f), 0.05f + 3.5f, sz * (Half + 0.05f));
+                col.size = new Vector3(0.05f, HasRails ? 6f : 7f, 0.05f);
+            }
+        }
+
+        /// <summary>旧接口：true = 实心护栏。</summary>
+        public bool SolidRails
+        {
+            get => style == RailStyle.Solid;
+            set => Style = value ? RailStyle.Solid : RailStyle.Pipe;
         }
 
         /// <summary>甲板结霜 0..1：摩擦系数乘 1 → 0.45（铜缆盘 0.30 → 0.14）。</summary>
@@ -469,7 +520,8 @@ namespace FoundationPit.Game
             pos = new Vector3(cx, baseY + 0.003f, cz);
             if (why != null) return false;
             if (!rest) { why = Loc.T("Nothing to rest it on"); return false; }
-            if (!inside && baseY < RailHeight - 0.02f) { why = Loc.T("Outside the platform: only above the rails"); return false; }
+            // 伸出平台外面：有护栏时要在护栏以上；没有护栏时只要不贴着甲板（踢脚板以上，比如木板架在箱子上）
+            if (!inside && baseY < (HasRails ? RailHeight : ToeHeight) - 0.02f) { why = Loc.T(HasRails ? "Outside the platform: only above the rails" : "Outside the platform: it needs something to rest on"); return false; }
             if (baseY + def.Height > MaxStackHeight) { why = Loc.T("Stacked too high"); return false; }
             // 精确重叠：放下以后的盒子（略缩一点）和任何东西都不能相交
             var boxHalf = new Vector3(ex - Margin * 2f, def.Height * 0.5f - 0.004f, ez - Margin * 2f);

@@ -117,6 +117,7 @@ toe board	бортовая доска
 mid rail	средняя перекладина
 top rail	поручень
 Removed {0}	Убрано: {0}
+No rails, no gate	Нет ограждения — нет и двери
 Placed {0} items	Поставлено грузов: {0}
 Board shelf: {0} items on it	Полка из доски: на ней {0} шт.
 Stacked {0} × {1}	Сложено {0} × {1}
@@ -152,7 +153,9 @@ Platform size	Размер клети
 Deck	Настил
 Frost (slippery)	Изморозь (скользко)
 Running vibration ×	Вибрация на ходу ×
-Solid rails (old, for comparison)	Сплошное ограждение (старое, для сравнения)
+No rails (toe board)	Без ограждения (только бортик)
+Pipe rails	Трубчатое ограждение
+Solid rails	Сплошное ограждение
 Gate: {0}  (G)	Дверь: {0}  (G)
 open	открыта
 closed	закрыта
@@ -183,6 +186,7 @@ Someone is standing there	Там кто-то стоит
 Can't put it on that	На это ставить нельзя
 Nothing to rest it on	Не на что опереть
 Outside the platform: only above the rails	За пределами клети: только выше ограждения
+Outside the platform: it needs something to rest on	За пределами клети: нужна опора
 Stacked too high	Слишком высоко
 A rope or the lamp post is in the way	Мешает канат или столб фонаря
 No room there	Там нет места
@@ -209,3 +213,5 @@ front-left (1)	передний левый (1)
 front-right (2)	передний правый (2)
 rear-right (3)	задний правый (3)
 rear-left (4)	задний левый (4)
+# 代码里已经不用的（保留备查）
+#Solid rails (old, for comparison)	Сплошное ограждение (старое, для сравнения)
