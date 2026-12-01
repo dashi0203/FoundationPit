@@ -57,7 +57,8 @@ namespace FoundationPit.Game
             hoist = new Hoist(teleportDepth) { Power = true, UpClipDepth = 0f, DownClipDepth = 148f };
             prevDepth = hoist.Depth;
             hoist.KnockStrength = 1f;     // 一卡一卡：钢缆过天轮咯噔、导向套粘滑（平滑的低频摇摆容易晕车）
-            sway.SleeveFriction = 300f;
+            sway.SleeveFriction = 80f;    // 300 N 时风巷的风也推不动，平台一直卡着（2026-12-01 用户反馈看不出效果）
+            hoist.DesyncRate = 1f;        // 四台旧稳车不同步：偏载的平台越开越歪
             BuildPlatform();
 
             var camGo = new GameObject("LabCamera");
@@ -203,7 +204,16 @@ namespace FoundationPit.Game
             }
             var rotNow = PlatformRot(hoist);
             hoist.RunningVibration(simTime, out float vx, out float vy0, out float vz);
-            phys.Step(H, rotNow, new Vector3(sway.AX + vx * vibration, hoist.DeckAccel + vy0 * vibration, sway.AZ + vz * vibration));
+            // 咯噔：速度突变直接算成这一步的加速度冲击（竖直往下一顿 + 导向套那里横着一抖）
+            var knock = Vector3.zero;
+            if (hoist.KnockDv > 0f)
+            {
+                var dir = Random.insideUnitCircle.normalized * (0.35f * hoist.KnockDv);
+                sway.VX += dir.x;
+                sway.VZ += dir.y;
+                knock = new Vector3(dir.x, -hoist.KnockDv, dir.y) / H;
+            }
+            phys.Step(H, rotNow, new Vector3(sway.AX + vx * vibration, hoist.DeckAccel + vy0 * vibration, sway.AZ + vz * vibration) + knock);
             float vy = -(hoist.Depth - prevDepth) / H;
             prevDepth = hoist.Depth;
             for (int k = 0; k < phys.Events.Count; k++)
@@ -496,8 +506,10 @@ namespace FoundationPit.Game
                 audio.Play("ice", hoistView.Platform.position, 1f, 0.8f);
             }
             sway.Guided = GUILayout.Toggle(sway.Guided, Loc.T("Guide ropes"));
-            sway.SleeveFriction = Slider(Loc.T("Guide shoe sticking (N, 0 = smooth sway)"), sway.SleeveFriction, 0f, 1200f, "F0");
+            sway.SleeveFriction = Slider(Loc.T("Guide shoe sticking (N, 0 = smooth sway)"), sway.SleeveFriction, 0f, 600f, "F0");
             hoist.KnockStrength = Slider(Loc.T("Rope knocks ×"), hoist.KnockStrength, 0f, 3f, "F2");
+            hoist.DesyncRate = Slider(Loc.T("Winch desync × (heavy corner falls behind)"), hoist.DesyncRate, 0f, 4f, "F2");
+            if (GUILayout.Button(Loc.T("Resync winches"))) hoist.ResyncWinches();
 
             Header(Loc.T("Wind"));
             wind.SurfaceSpeed = Slider(Loc.T("Surface wind (m/s)"), wind.SurfaceSpeed, 0f, 25f, "F1");
@@ -555,7 +567,8 @@ namespace FoundationPit.Game
             GUILayout.Label(
                 $"depth {hoist.Depth:F2} m   v {hoist.WinchSpeed:F2} m/s   gear {hoist.Gear}\n" +
                 $"tilt x {hoist.TiltX:F3} z {hoist.TiltZ:F3}   bounce {hoist.Bounce:F3}\n" +
-                $"sway x {sway.X:F2} z {sway.Z:F2} m   a {Mathf.Sqrt(sway.AX * sway.AX + sway.AZ * sway.AZ) / Hoist.G:F3} g   T {sway.NaturalPeriod(hoist.Depth, hoist.RopeLength, hoist.Mass):F1} s\n" +
+                $"lag 1 {hoist.Lag[0] * 100f:F1}  2 {hoist.Lag[1] * 100f:F1}  3 {hoist.Lag[2] * 100f:F1}  4 {hoist.Lag[3] * 100f:F1} cm   tilt {Mathf.Atan(Mathf.Sqrt(hoist.TiltX * hoist.TiltX + hoist.TiltZ * hoist.TiltZ)) * Mathf.Rad2Deg:F1}°\n" +
+                $"sway x {sway.X:F2} z {sway.Z:F2} m {(sway.Stuck ? "(stuck)" : "(slipping)")}   a {Mathf.Sqrt(sway.AX * sway.AX + sway.AZ * sway.AZ) / Hoist.G:F3} g   T {sway.NaturalPeriod(hoist.Depth, hoist.RopeLength, hoist.Mass):F1} s\n" +
                 $"load {hoist.Load[0]:F2} {hoist.Load[1]:F2} {hoist.Load[2]:F2} {hoist.Load[3]:F2}   heat {hoist.Heat[0]:F2} {hoist.Heat[1]:F2} {hoist.Heat[2]:F2} {hoist.Heat[3]:F2}{(hoist.Tripped ? "  TRIPPED" : "")}{(hoist.StopLatched ? "  STOP" : "")}\n" +
                 $"cargo {m - ItemCatalog.ConsoleMass:F0} kg (+console)   com {cx:F2}, {cz:F2}\n" +
                 $"items {phys.Items.Count}  asleep {sleeping}  straps {phys.StrapsUsed}/{PlatformPhysics.MaxStraps}\n" +
@@ -574,6 +587,7 @@ namespace FoundationPit.Game
             hoist.Bounce = hoist.BounceVel = 0f;
             hoist.SetGear(0);
             sway.X = sway.Z = sway.VX = sway.VZ = 0f;
+            hoist.ResyncWinches();
             prevDepth = hoist.Depth;
             Log(Loc.F("Teleported to {0} m", depth.ToString("F1")));
         }
@@ -588,6 +602,7 @@ namespace FoundationPit.Game
             }
             hoist.Tripped = false;
             hoist.TripCorner = -1;
+            hoist.ResyncWinches();
             hoist.TwistStop();
         }
 

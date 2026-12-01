@@ -133,6 +133,8 @@ Ice hit (random corner)	Удар льда (случайный угол)
 Guide ropes	Направляющие канаты
 Guide shoe sticking (N, 0 = smooth sway)	Заедание направляющих (Н, 0 = плавное качание)
 Rope knocks ×	Толчки каната ×
+Winch desync × (heavy corner falls behind)	Рассогласование лебёдок × (тяжёлый угол отстаёт)
+Resync winches	Выровнять лебёдки
 Wind	Ветер
 Surface wind (m/s)	Ветер на поверхности (м/с)
 Blowing towards (°, 0 = the wall)	Куда дует (°, 0 = к стенке)

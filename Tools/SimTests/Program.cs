@@ -198,6 +198,25 @@ static class Program
                 foreach (var e in kh.Events) if (e.Kind == HoistEventKind.Knock) knocks++;
             }
             Check(knocks > 10, "咯噔：开 3 挡每走一米左右顿一下", $"{knocks} 下 / 10 s");
+            // 稳车不同步：车床偏在 +x 一边，开 2 挡上 40 m → +x 那两角越来越低，平台越开越歪；均衡的货不歪
+            float DesyncTilt(int latheI)
+            {
+                var dh = new Hoist(100f) { Power = true, DesyncRate = 1f, UpClipDepth = 0f };
+                var dc = new PlatformCargo();
+                dc.Place(ItemCatalog.Get("lathe"), latheI, 2, 0);
+                Settle(dh, dc, 3f);
+                float tilt0 = dh.TiltX;
+                dh.SetGear(2);
+                for (float t = 0; t < 30f; t += Dt)
+                {
+                    dc.MassAndCenter(false, 0, 0, out float m, out float cx, out float cz);
+                    dh.Step(Dt, m, cx, cz, 0f, t);
+                }
+                return dh.TiltX - tilt0;
+            }
+            float driftOff = DesyncTilt(4), driftMid = DesyncTilt(2);
+            Check(driftOff > 0.05f && Math.Abs(driftMid) < driftOff * 0.4f, "稳车不同步：偏载的平台越开越歪（往重的一边），货居中时基本不歪",
+                $"偏载 +{driftOff:F3}，居中 {driftMid:F3}");
             var light = new Hoist(50f) { Mass = 600f };
             var heavy = new Hoist(50f) { Mass = 1400f };
             Check(heavy.JogSpeedNow < light.JogSpeedNow * 0.7f, "越重手轮跟得越慢", $"{light.JogSpeedNow:F2} / {heavy.JogSpeedNow:F2} m/s");

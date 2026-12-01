@@ -100,6 +100,24 @@ namespace FoundationPit.Sim
         public float KnockStrength;
         float knockTravel, nextKnock = 0.8f;
         int knockCount;
+        /// <summary>这一步咯噔造成的平台竖直速度突变（m/s，+ = 往下一顿；没有就是 0）。货要按 −KnockDv / dt 感受到这一下冲击。</summary>
+        public float KnockDv { get; private set; }
+
+        /// <summary>
+        /// 四台旧稳车不同步的程度（0 = 关，默认；HoistLab 里调）。负荷重的那台转得慢（下放时则溜得快），
+        /// 所以重的那一角每走一段就比别的角低一点：每走 1 m，比平均负荷重 100% 的那一角多低 DesyncRate × 3 cm。
+        /// 平台因此在路上越开越歪；货往低处滑，那一角更重，越歪越快。纠正只能靠挪重量（让高的那一角变重）。
+        /// </summary>
+        public float DesyncRate;
+        /// <summary>每一角比四角平均低多少（m，不同步累积出来的）。</summary>
+        public readonly float[] Lag = new float[4];
+        public const float MaxLag = 0.6f;
+
+        /// <summary>四台稳车重新对齐（HoistLab 按钮；游戏里以后可能是停车慢慢对齐）。</summary>
+        public void ResyncWinches()
+        {
+            for (int c = 0; c < 4; c++) Lag[c] = 0f;
+        }
         public readonly List<HoistEvent> Events = new List<HoistEvent>();
 
         public Hoist(float startDepth)
@@ -250,9 +268,11 @@ namespace FoundationPit.Sim
         public void Step(float dt, float cargoMass, float cx, float cz, float draft, float t)
         {
             Events.Clear();
+            KnockDv = 0f;
             if (dt <= 0f) return;
             Mass = ItemCatalog.PlatformMass + cargoMass;
             float depthNow = Depth;
+            float payoutBefore = Payout;
 
             // ---- 稳车速度 ----
             int dir = Math.Sign(Gear);
@@ -314,8 +334,9 @@ namespace FoundationPit.Sim
                     knockCount++;
                     float h1 = Noise.Hash(knockCount, 991), h2 = Noise.Hash(knockCount, 992), h3 = Noise.Hash(knockCount, 993);
                     nextKnock = 0.5f + 0.9f * h1;
-                    float mag = KnockStrength * (0.02f + 0.03f * Math.Abs(WinchSpeed)) * (0.5f + h2);
+                    float mag = KnockStrength * (0.05f + 0.08f * Math.Abs(WinchSpeed)) * (0.5f + h2); // 3 挡 0.15–0.45 m/s
                     BounceVel += mag;                    // 往下一顿
+                    KnockDv = mag;
                     int c = (int)(h3 * 4f) % 4;          // 某一台稳车的缆过天轮：那一角多顿一下
                     tiltVX += mag * 0.12f * Math.Sign(CornerX[c]);
                     tiltVZ += mag * 0.12f * Math.Sign(CornerZ[c]);
@@ -349,6 +370,22 @@ namespace FoundationPit.Sim
             }
             for (int c = 0; c < 4; c++) if (!Snapped[c]) Tension[c] *= W / Math.Max(1f, sum); // 松的缆分走的负荷还给另外几根
 
+            // 稳车不同步：走过的距离 × 负荷偏差 → 重的那一角越来越低（只看差，四角平均保持 0）
+            if (DesyncRate > 0f && alive > 0)
+            {
+                float ds = Math.Abs(Payout - payoutBefore); // 这一步走了多远（开车 + 手轮）
+                float mean = W / alive;
+                float lagMean = 0f;
+                for (int c = 0; c < 4; c++)
+                {
+                    if (Snapped[c]) continue;
+                    Lag[c] += ds * DesyncRate * 0.03f * (Tension[c] / Math.Max(1f, mean) - 1f);
+                    lagMean += Lag[c];
+                }
+                lagMean /= alive;
+                for (int c = 0; c < 4; c++) Lag[c] = Snapped[c] ? 0f : Clamp(Lag[c] - lagMean, -MaxLag, MaxLag);
+            }
+
             // 竖直弹跳：b'' = −ω² b − 2ζω b' + 稳车加速度（往上收得猛，平台就往下"坠"一下）
             float omega = (float)Math.Sqrt(alive * k / Math.Max(100f, Mass));
             float zeta = 0.07f;
@@ -369,6 +406,9 @@ namespace FoundationPit.Sim
             // ---- 倾斜 ----
             float px = 0.5f * ((Stretch[0] + Stretch[3]) - (Stretch[1] + Stretch[2])) / (2f * Half); // +x 一侧的两角伸长多 → +x 低
             float pz = 0.5f * ((Stretch[0] + Stretch[1]) - (Stretch[2] + Stretch[3])) / (2f * Half);
+            // 不同步累积出来的高低差，和伸长量差一样算成倾斜
+            px += 0.5f * ((Lag[0] + Lag[3]) - (Lag[1] + Lag[2])) / (2f * Half);
+            pz += 0.5f * ((Lag[0] + Lag[1]) - (Lag[2] + Lag[3])) / (2f * Half);
             TargetTiltX = Clamp(px, -0.6f, 0.6f);
             TargetTiltZ = Clamp(pz, -0.6f, 0.6f);
             for (int c = 0; c < 4; c++)
