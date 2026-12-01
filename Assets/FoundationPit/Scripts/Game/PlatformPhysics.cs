@@ -73,7 +73,7 @@ namespace FoundationPit.Game
         readonly PhysicsScene ps;
         readonly Transform view;                               // 主场景里的平台（画面挂在它下面）
         readonly GameObject staticRoot;
-        readonly Collider gateCol;
+        readonly GameObject gateRoot, solidRails, pipeRails, gateSolid, gatePipe;
         readonly Rigidbody playerProxy;
         readonly PhysMat deckMat;
         readonly Dictionary<ItemDef, PhysMat> itemMats = new Dictionary<ItemDef, PhysMat>();
@@ -101,14 +101,31 @@ namespace FoundationPit.Game
             SceneManager.MoveGameObjectToScene(staticRoot, scene);
             // 甲板（上表面 y = 0）
             AddStatic("Deck", new Vector3(0f, -0.125f, 0f), new Vector3(2f * Half + 0.2f, 0.25f, 2f * Half + 0.2f));
-            // 护栏：内表面正好在 ±1.5（吸附格贴边也不会和护栏挤）
+            // 护栏：照平台模型（Tools/ArtGen/assets_core.py 的 railing）—— 管子：踢脚板 0.1 m、中横杆 0.55 m、扶手 1.1 m，
+            // 立柱每 0.75 m；中间是空的，矮的货可能翻过踢脚板从中横杆底下掉出去，叠高的从两根横杆之间 / 扶手上面滑出去。
+            // 内表面正好在 ±1.5（吸附格贴边也不会和护栏挤）。SolidRails = true 换回一整圈实心墙（对比用）。
+            pipeRails = Group("PipeRails");
+            PipeRun(pipeRails, new Vector3(-Half, 0f, -Half), new Vector3(Half, 0f, -Half), Vector3.back, true, true);
+            PipeRun(pipeRails, new Vector3(Half, 0f, -Half), new Vector3(Half, 0f, Half), Vector3.right, false, true);
+            PipeRun(pipeRails, new Vector3(-Half, 0f, -Half), new Vector3(-Half, 0f, Half), Vector3.left, false, true);
+            PipeRun(pipeRails, new Vector3(0.52f, 0f, Half), new Vector3(Half, 0f, Half), Vector3.forward, true, false);
+            PipeRun(pipeRails, new Vector3(-Half, 0f, Half), new Vector3(-0.52f, 0f, Half), Vector3.forward, false, true);
+            solidRails = Group("SolidRails");
             const float t = 0.06f, h = RailHeight;
-            AddStatic("RailBack", new Vector3(0f, h * 0.5f, -Half - t * 0.5f), new Vector3(2f * Half + 2f * t, h, t));
-            AddStatic("RailLeft", new Vector3(Half + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, 2f * Half + 2f * t));
-            AddStatic("RailRight", new Vector3(-Half - t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, 2f * Half + 2f * t));
-            AddStatic("RailFrontL", new Vector3(1f + t * 0.5f, h * 0.5f, Half + t * 0.5f), new Vector3(1f + t, h, t));
-            AddStatic("RailFrontR", new Vector3(-1f - t * 0.5f, h * 0.5f, Half + t * 0.5f), new Vector3(1f + t, h, t));
-            gateCol = AddStatic("Gate", new Vector3(0f, h * 0.5f, Half + t * 0.5f), new Vector3(1f, h, t));
+            AddStatic("RailBack", new Vector3(0f, h * 0.5f, -Half - t * 0.5f), new Vector3(2f * Half + 2f * t, h, t), solidRails);
+            AddStatic("RailLeft", new Vector3(Half + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, 2f * Half + 2f * t), solidRails);
+            AddStatic("RailRight", new Vector3(-Half - t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, 2f * Half + 2f * t), solidRails);
+            AddStatic("RailFrontL", new Vector3(1f + t * 0.5f, h * 0.5f, Half + t * 0.5f), new Vector3(1f + t, h, t), solidRails);
+            AddStatic("RailFrontR", new Vector3(-1f - t * 0.5f, h * 0.5f, Half + t * 0.5f), new Vector3(1f + t, h, t), solidRails);
+            // 护栏门：和 HoistView 的门一样，横杆 0.55 / 1.07 m + 踢脚板
+            gateRoot = Group("Gate");
+            gatePipe = Group("GatePipe", gateRoot);
+            AddStatic("GateToe", new Vector3(0f, 0.06f, Half + 0.006f), new Vector3(1f, 0.1f, 0.012f), gatePipe);
+            AddStatic("GateMid", new Vector3(0f, 0.55f, Half + 0.025f), new Vector3(1f, 0.05f, 0.05f), gatePipe);
+            AddStatic("GateTop", new Vector3(0f, 1.07f, Half + 0.025f), new Vector3(1f, 0.05f, 0.05f), gatePipe);
+            gateSolid = Group("GateSolid", gateRoot);
+            AddStatic("Gate", new Vector3(0f, h * 0.5f, Half + t * 0.5f), new Vector3(1f, h, t), gateSolid);
+            SolidRails = false;
             // 控制台：−X 边中间（PlatformCargo.IsConsoleCell 同一个位置）
             AddStatic("Console", new Vector3(-Half + 0.225f, 0.72f, 0f), new Vector3(0.45f, 1.44f, 1.0f));
 
@@ -124,10 +141,38 @@ namespace FoundationPit.Game
             playerProxy.position = new Vector3(0f, -50f, 0f);
         }
 
-        Collider AddStatic(string name, Vector3 center, Vector3 size)
+        GameObject Group(string name, GameObject parent = null)
+        {
+            var g = new GameObject(name);
+            g.transform.SetParent((parent != null ? parent : staticRoot).transform, false);
+            return g;
+        }
+
+        /// <summary>一段管子护栏（a → b 沿甲板边，outward = 往外的方向）：立柱 + 扶手 + 中横杆 + 踢脚板，都放在边线外侧。</summary>
+        void PipeRun(GameObject parent, Vector3 a, Vector3 b, Vector3 outward, bool postA, bool postB)
+        {
+            const float post = 0.045f, rail = 0.045f, mid = 0.036f, toe = 0.1f, toeT = 0.012f;
+            var d = b - a;
+            float len = d.magnitude;
+            bool alongX = Mathf.Abs(d.x) > Mathf.Abs(d.z);
+            Vector3 Size(float l, float hgt, float thick) => alongX ? new Vector3(l, hgt, thick) : new Vector3(thick, hgt, l);
+            var c = (a + b) * 0.5f;
+            AddStatic("Top", c + outward * (rail * 0.5f) + Vector3.up * (RailHeight - rail * 0.5f), Size(len + rail, rail, rail), parent);
+            AddStatic("Mid", c + outward * (rail * 0.5f) + Vector3.up * (RailHeight * 0.5f), Size(len, mid, mid), parent);
+            AddStatic("Toe", c + outward * (toeT * 0.5f) + Vector3.up * (toe * 0.5f + 0.01f), Size(len, toe, toeT), parent);
+            int n = Mathf.Max(1, Mathf.RoundToInt(len / 0.75f));
+            for (int i = 0; i <= n; i++)
+            {
+                if ((i == 0 && !postA) || (i == n && !postB)) continue;
+                var p = a + d * (i / (float)n) + outward * (post * 0.5f);
+                AddStatic("Post", p + Vector3.up * (RailHeight * 0.5f), new Vector3(post, RailHeight, post), parent);
+            }
+        }
+
+        Collider AddStatic(string name, Vector3 center, Vector3 size, GameObject parent = null)
         {
             var go = new GameObject(name);
-            go.transform.SetParent(staticRoot.transform, false);
+            go.transform.SetParent((parent != null ? parent : staticRoot).transform, false);
             go.transform.localPosition = center;
             var bc = go.AddComponent<BoxCollider>();
             bc.size = size;
@@ -152,8 +197,21 @@ namespace FoundationPit.Game
 
         public bool GateOpen
         {
-            get => !gateCol.enabled;
-            set => gateCol.enabled = !value;
+            get => !gateRoot.activeSelf;
+            set => gateRoot.SetActive(!value);
+        }
+
+        /// <summary>true = 一整圈实心护栏（货永远出不去，2026-12-01 第一版）；false = 照模型的管子护栏（默认）。</summary>
+        public bool SolidRails
+        {
+            get => solidRails.activeSelf;
+            set
+            {
+                solidRails.SetActive(value);
+                pipeRails.SetActive(!value);
+                gateSolid.SetActive(value);
+                gatePipe.SetActive(!value);
+            }
         }
 
         /// <summary>甲板结霜 0..1：摩擦系数乘 1 → 0.45（铜缆盘 0.30 → 0.14）。</summary>

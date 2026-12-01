@@ -193,6 +193,20 @@ namespace FoundationPit.Sim
             return accepted;
         }
 
+        /// <summary>
+        /// 开车时的振动（平台局部 x / y / z 的加速度，m/s²）：钢缆过天轮、导向套擦稳绳。越快越抖：3 挡约 0.15 g 竖直、0.05 g 横向，
+        /// 几赫兹到十几赫兹。振幅只有零点几毫米，看不出来，但会让货在斜甲板上一点一点往低处挪（振动蠕动）。停车时为 0。
+        /// </summary>
+        public void RunningVibration(float t, out float ax, out float ay, out float az)
+        {
+            float v = Math.Abs(WinchSpeed) + (float.IsNaN(jogTarget) ? 0f : JogSpeed * 0.5f);
+            float a = 0.5f * v;
+            const double Tau = 2.0 * Math.PI;
+            ay = a * (float)(0.6 * Math.Sin(Tau * 8.3 * t) + 0.4 * Math.Sin(Tau * 12.7 * t + 1.3));
+            ax = 0.33f * a * (float)(0.6 * Math.Sin(Tau * 5.1 * t + 0.4) + 0.4 * Math.Sin(Tau * 9.7 * t + 2.2));
+            az = 0.33f * a * (float)(0.6 * Math.Sin(Tau * 6.3 * t + 2.9) + 0.4 * Math.Sin(Tau * 11.3 * t + 0.7));
+        }
+
         /// <summary>手轮还领先平台多少（m，+ = 往上）；0 = 跟上了。</summary>
         public float JogPending => float.IsNaN(jogTarget) ? 0f : Payout - jogTarget;
 

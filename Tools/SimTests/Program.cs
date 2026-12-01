@@ -181,6 +181,12 @@ static class Program
             Settle(hj, cj, 4f);
             hj.PressStop();
             Check(hj.JogBy(-0.1f) == 0f, "拍下 STOP 以后手轮锁死");
+            var vib = new Hoist(50f);
+            float vmax0 = 0f, vmax3 = 0f;
+            for (float t = 0; t < 2f; t += 0.002f) { vib.RunningVibration(t, out _, out float ay0, out _); vmax0 = Math.Max(vmax0, Math.Abs(ay0)); }
+            vib.WinchSpeed = 3f;
+            for (float t = 0; t < 2f; t += 0.002f) { vib.RunningVibration(t, out _, out float ay3, out _); vmax3 = Math.Max(vmax3, Math.Abs(ay3)); }
+            Check(vmax0 == 0f && vmax3 > 1.0f && vmax3 < 2.0f, "开车振动：停着为 0，3 挡约 0.15 g", $"{vmax3 / Hoist.G:F2} g");
             var light = new Hoist(50f) { Mass = 600f };
             var heavy = new Hoist(50f) { Mass = 1400f };
             Check(heavy.JogSpeedNow < light.JogSpeedNow * 0.7f, "越重手轮跟得越慢", $"{light.JogSpeedNow:F2} / {heavy.JogSpeedNow:F2} m/s");

@@ -112,6 +112,7 @@ namespace FoundationPit.Game
             MeshKit.MakeBox("Rail1", new Vector3(1f, 0.05f, 0.05f), yellow, Gate, new Vector3(-0.5f, 0.55f, 0f), false);
             MeshKit.MakeBox("Rail2", new Vector3(1f, 0.05f, 0.05f), yellow, Gate, new Vector3(-0.5f, 1.07f, 0f), false);
             MeshKit.MakeBox("Post", new Vector3(0.05f, 1.1f, 0.05f), yellow, Gate, new Vector3(-0.98f, 0.55f, 0f), false);
+            MeshKit.MakeBox("Toe", new Vector3(1f, 0.1f, 0.012f), yellow, Gate, new Vector3(-0.5f, 0.06f, 0f), false); // 踢脚板：关着门小货也不会从门底下溜出去
             MeshKit.MakeBox("Hinge", new Vector3(0.06f, 1.1f, 0.06f), Mats.Solid(new Color(0.3f, 0.3f, 0.3f)), Gate, new Vector3(0f, 0.55f, 0f), false);
             var gc = Gate.gameObject.AddComponent<BoxCollider>();
             gc.center = new Vector3(-0.5f, 0.55f, 0f);

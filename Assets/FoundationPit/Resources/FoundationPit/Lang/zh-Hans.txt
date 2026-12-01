@@ -131,6 +131,8 @@ Gustiness	阵风
 Vent draught (0 = cold night, 1 = warm afternoon)	风巷的风（0 = 冷的夜里，1 = 暖的下午）
 Deck	甲板
 Frost (slippery)	结霜（变滑）
+Running vibration ×	开车振动 ×
+Solid rails (old, for comparison)	实心护栏（旧的，对比用）
 Gate: {0}  (G)	护栏门：{0}（G）
 open	开着
 closed	关着

@@ -28,7 +28,8 @@ namespace FoundationPit.Game
         Transform world;
         LineRenderer ghost;
 
-        float timeScale = 1f, acc, simTime, draft = 0.5f;
+        float timeScale = 1f, acc, simTime, draft = 0.5f, vibration = 1f;
+        Transform comMark;
         bool paused, follow = true;
         int stepRequests;
         float yaw, pitch;
@@ -80,6 +81,12 @@ namespace FoundationPit.Game
             ghost.useWorldSpace = true;
             ghost.widthMultiplier = 0.01f;
             ghost.positionCount = 0;
+            // 重心标记（货 + 控制台，投影在甲板上）
+            comMark = new GameObject("ComMark").transform;
+            comMark.SetParent(hoistView.Platform, false);
+            var cm = Mats.Solid(new Color(1f, 0.82f, 0.25f));
+            MeshKit.MakeBox("a", new Vector3(0.3f, 0.01f, 0.03f), cm, comMark, Vector3.zero, false);
+            MeshKit.MakeBox("b", new Vector3(0.03f, 0.01f, 0.3f), cm, comMark, Vector3.zero, false);
             LookAtPlatform();
             Log(Loc.T("HoistLab ready. Pick an item on the left, aim at the deck, LMB to place."));
         }
@@ -140,6 +147,8 @@ namespace FoundationPit.Game
             hoistView.Update(dt, simTime);
             hoistView.Console.Refresh(dt, simTime);
             phys.SyncVisuals();
+            phys.MassAndCenter(false, 0f, 0f, out _, out float mx, out float mz);
+            comMark.localPosition = new Vector3(mx, 0.015f, mz);
             for (int k = fallen.Count - 1; k >= 0; k--)
                 if (fallen[k].go == null || Time.time - fallen[k].t > 25f) { if (fallen[k].go != null) Destroy(fallen[k].go); fallen.RemoveAt(k); }
 
@@ -160,7 +169,8 @@ namespace FoundationPit.Game
                 audio.Play("clunk", hoistView.Platform.position, Mathf.Clamp01(0.3f + e.JoltG * 0.5f), 0.55f);
             }
             var rotNow = PlatformRot(hoist);
-            phys.Step(H, rotNow, new Vector3(sway.AX, hoist.DeckAccel, sway.AZ));
+            hoist.RunningVibration(simTime, out float vx, out float vy0, out float vz);
+            phys.Step(H, rotNow, new Vector3(sway.AX + vx * vibration, hoist.DeckAccel + vy0 * vibration, sway.AZ + vz * vibration));
             float vy = -(hoist.Depth - prevDepth) / H;
             prevDepth = hoist.Depth;
             for (int k = 0; k < phys.Events.Count; k++)
@@ -421,6 +431,8 @@ namespace FoundationPit.Game
 
             Header(Loc.T("Deck"));
             phys.Frost = Slider(Loc.T("Frost (slippery)"), phys.Frost, 0f, 1f, "F2");
+            vibration = Slider(Loc.T("Running vibration ×"), vibration, 0f, 3f, "F2");
+            phys.SolidRails = GUILayout.Toggle(phys.SolidRails, Loc.T("Solid rails (old, for comparison)"));
             if (GUILayout.Button(Loc.F("Gate: {0}  (G)", phys.GateOpen ? Loc.T("open") : Loc.T("closed")))) ToggleGate();
 
             Header(Loc.T("Cargo"));
@@ -433,7 +445,7 @@ namespace FoundationPit.Game
             }
             GUILayout.Label(Loc.F("Rotation: {0}°", rot * 90));
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(Loc.T("Random load"))) RandomLoad(10);
+            if (GUILayout.Button(Loc.T("Random load"))) RandomLoad(6);
             if (GUILayout.Button(Loc.T("Crate tower"))) Tower("crate", 4);
             if (GUILayout.Button(Loc.T("Clear"))) phys.Clear();
             GUILayout.EndHorizontal();

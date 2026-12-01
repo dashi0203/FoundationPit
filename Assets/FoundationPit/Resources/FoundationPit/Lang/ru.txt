@@ -131,6 +131,8 @@ Gustiness	Порывистость
 Vent draught (0 = cold night, 1 = warm afternoon)	Тяга из выработок (0 = холодная ночь, 1 = тёплый день)
 Deck	Настил
 Frost (slippery)	Изморозь (скользко)
+Running vibration ×	Вибрация на ходу ×
+Solid rails (old, for comparison)	Сплошное ограждение (старое, для сравнения)
 Gate: {0}  (G)	Дверь: {0}  (G)
 open	открыта
 closed	закрыта
