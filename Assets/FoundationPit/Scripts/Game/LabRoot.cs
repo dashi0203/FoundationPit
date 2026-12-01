@@ -59,6 +59,7 @@ namespace FoundationPit.Game
             prevDepth = hoist.Depth;
             hoistView = new HoistView(world, hoist, new PlatformCargo(), audio) { Sway = sway };
             phys = new PlatformPhysics(hoistView.Platform, "LabPlatform");
+            hoistView.HideModelRails(); // 换成 PlatformPhysics 按段搭的、会断的护栏
             BuildWall();
 
             var camGo = new GameObject("LabCamera");
@@ -189,6 +190,11 @@ namespace FoundationPit.Game
                     case PhysEventKind.Damaged:
                         Log(Loc.F("{0} damaged {1}%", Loc.T(e.Cargo.Def.Name), (e.Cargo.Damage * 100f).ToString("F0")));
                         break;
+                    case PhysEventKind.RailBroken:
+                        RailDebris(e.Rail, rotNow, new Vector3(sway.VX, vy, sway.VZ));
+                        Log(Loc.F("A rail broke ({0})", RailName(e.Rail.Part.Kind)));
+                        audio.Play("snap", hoistView.Platform.TransformPoint(e.Rail.Center), 0.8f, 1.5f);
+                        break;
                     case PhysEventKind.FellOut:
                         Fall(e.Cargo, rotNow, new Vector3(sway.VX, vy, sway.VZ));
                         break;
@@ -216,6 +222,23 @@ namespace FoundationPit.Game
             fallen.Add((go, Time.time));
             Log(Loc.F("{0} fell off the platform", Loc.T(c.Def.Name)));
             audio.Play("slide", worldPos, 1f, 0.8f);
+        }
+
+        static string RailName(RailPartKind k) => k == RailPartKind.Toe ? Loc.T("toe board") : (k == RailPartKind.Mid ? Loc.T("mid rail") : Loc.T("top rail"));
+
+        /// <summary>断掉的那一截护栏：变成主场景里的刚体，往外翻下去（25 s 后删掉）。</summary>
+        void RailDebris(RailSeg seg, Quaternion platformRot, Vector3 platformVel)
+        {
+            var plat = hoistView.Platform;
+            var go = new GameObject("RailDebris");
+            go.transform.SetPositionAndRotation(plat.TransformPoint(seg.Center), plat.rotation * Quaternion.Euler(Random.Range(-8f, 8f), 0f, Random.Range(-8f, 8f)));
+            MeshKit.MakeBox("piece", seg.Size, seg.Visual.GetComponent<Renderer>().sharedMaterial, go.transform, Vector3.zero, true);
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = 8f;
+            var outward = new Vector3(seg.Center.x, 0f, seg.Center.z).normalized;
+            PlatformPhysics.SetVelocity(rb, platformVel + platformRot * (outward * 0.8f));
+            rb.angularVelocity = Random.insideUnitSphere * 3f;
+            fallen.Add((go, Time.time));
         }
 
         // ---------------- 镜头 ----------------
@@ -273,6 +296,8 @@ namespace FoundationPit.Game
             var o = plat.InverseTransformPoint(ray.origin);
             var d = plat.InverseTransformDirection(ray.direction);
             if (!phys.Raycast(o, d, 200f, out var hit, out var cargo)) return;
+            var rail = phys.RailAt(hit.collider);
+            if (rail != null) hover = Loc.F("{0}: {1}%", RailName(rail.Part.Kind), (rail.Part.Health * 100f).ToString("F0"));
 
             if (cargo != null)
             {
@@ -434,6 +459,17 @@ namespace FoundationPit.Game
             vibration = Slider(Loc.T("Running vibration ×"), vibration, 0f, 3f, "F2");
             phys.SolidRails = GUILayout.Toggle(phys.SolidRails, Loc.T("Solid rails (old, for comparison)"));
             if (GUILayout.Button(Loc.F("Gate: {0}  (G)", phys.GateOpen ? Loc.T("open") : Loc.T("closed")))) ToggleGate();
+
+            Header(Loc.T("Rails"));
+            GUILayout.BeginHorizontal();
+            string[] lv = { Loc.T("Old"), Loc.T("Reinforced"), Loc.T("Mesh panels") };
+            for (int i = 0; i <= RailRules.MaxLevel; i++)
+                if (GUILayout.Button((phys.RailLevel == i ? "● " : "") + lv[i])) phys.RailLevel = i;
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(Loc.F("Broken sections: {0} / {1}", phys.RailsBroken, phys.Rails.Count));
+            if (GUILayout.Button(Loc.T("Repair rails"))) phys.RepairRails();
+            GUILayout.EndHorizontal();
 
             Header(Loc.T("Cargo"));
             GUILayout.Label(Loc.T("LMB place · R rotate · X delete · F strap (whole stack)"));

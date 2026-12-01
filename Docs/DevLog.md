@@ -256,3 +256,20 @@
   - 新增 `Hoist.RunningVibration`：开车振动，越快越抖，3 挡约 0.15 g。货会在斜甲板上振动蠕动。HoistLab 有强度滑条，SimTests 加 1 项，共 74 项。
   - HoistLab 甲板上画出重心十字；"随机装一车"从 10 件减到 6 件，留出挪动的空间。
   - 都没在 Unity 里验证。
+
+- 用户定：**护栏有耐久**，被货撞、被货压会断；可以破损、可以升级。
+  - 新增 `Sim/RailDurability.cs`：
+    - 每一跨的踢脚板 / 中横杆 / 扶手各有 Health；
+    - 撞：冲量超过门槛才伤，伤害可以累积；
+    - 压：力超过屈服力，每秒掉血；
+    - 等级 0 / 1 / 2 = × 1 / 2.5 / 5；
+    - SimTests 加 5 项，共 79 项全过。
+  - `PlatformPhysics` 按跨搭护栏，碰撞体和画面一段一段对应：
+    - 撞击走 `OnCollisionEnter` 的冲量，压着走 `OnCollisionStay` 的冲量 / 步长；
+    - 断了那一段关掉碰撞体、藏起画面，发 `RailBroken` 事件。
+  - `HoistView.HideModelRails`：把平台模型里 tex_paint_yellow 那一份（护栏 + 角柱）换成透明材质（`Mats.Invisible`），因为 FBX 网格不一定可读，没法删三角形。没有模型时关掉占位的 Rail* / Post* 盒子。正式游戏还没调用它，仍然是模型的护栏。
+  - HoistLab：
+    - 护栏等级按钮、"修好护栏"、断了多少段；
+    - 鼠标指着护栏显示耐久；
+    - 断掉的那一截变成刚体往外翻下去。
+  - 没在 Unity 里验证：透明材质能不能把模型护栏藏干净、门洞两边和角上的立柱位置对不对、OnCollisionStay 的力是否合理（屈服力可能要调）。

@@ -91,6 +91,23 @@ static class SwayTests
         int offVent = SlidesParked(30f), atVent = SlidesParked(50f);
         check(offVent == 0 && atVent > 0, "风巷前停着、车床偏在一边：没绑的货会滑；风巷外不滑", $"30 m {offVent} 格，50 m {atVent} 格");
 
+        // 护栏耐久
+        var mid = new RailPart { Kind = RailPartKind.Mid };
+        check(!RailRules.Impact(mid, 25f * 1.2f, 0) && mid.Health == 1f, "护栏：周转箱撞一下不伤", "");
+        check(RailRules.Impact(mid, 320f * 0.8f * 1.2f, 0), "护栏：车床撞上去，旧护栏的中横杆一下就断", "");
+        var midL1 = new RailPart { Kind = RailPartKind.Mid };
+        check(!RailRules.Impact(midL1, 320f * 0.8f * 1.2f, 1) && midL1.Health > 0.5f, "护栏：加固过的扛得住", $"{midL1.Health:F2}");
+        var toe = new RailPart { Kind = RailPartKind.Toe };
+        int hits = 0;
+        while (!toe.Broken && hits < 50) { RailRules.Impact(toe, 60f, 0); hits++; }
+        check(toe.Broken && hits > 2, "护栏：一下一下磕也会断", $"{hits} 下");
+        var top = new RailPart { Kind = RailPartKind.Top };
+        bool brokeLight = false, brokeHeavy = false;
+        for (int i = 0; i < 600; i++) brokeLight |= RailRules.Load(top, 500f, 1f / 120f, 0);
+        var top2 = new RailPart { Kind = RailPartKind.Top };
+        for (int i = 0; i < 600; i++) brokeHeavy |= RailRules.Load(top2, 1500f, 1f / 120f, 0);
+        check(!brokeLight && brokeHeavy, "护栏：压着不超过屈服力不坏，压到两倍 5 s 内断", "");
+
         var s = new HoistSway { CargoAX = 0.981f * 2f };
         s.EffectiveSlope(0f, 0f, out float sx, out _);
         check(Math.Abs(sx + 0.2f) < 1e-4f, "等效坡度：平台往 +x 加速，货觉得被往 −x 推", $"{sx:F3}");

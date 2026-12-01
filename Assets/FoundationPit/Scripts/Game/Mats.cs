@@ -115,6 +115,31 @@ namespace FoundationPit.Game
             return Textured(name, c);
         }
 
+        static Material invisible;
+
+        /// <summary>完全透明、不写深度、不投影的材质（把导入模型的某一部分藏起来，比如平台模型自带的护栏）。</summary>
+        public static Material Invisible()
+        {
+            if (invisible != null) return invisible;
+            var sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent") ?? Shader.Find("Sprites/Default");
+            var m = new Material(sh) { name = "invisible" };
+            if (m.HasProperty("_Surface"))
+            {
+                m.SetFloat("_Surface", 1f);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                m.SetFloat("_ZWrite", 0f);
+            }
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0f, 0f, 0f, 0f));
+            m.color = new Color(0f, 0f, 0f, 0f);
+            m.renderQueue = 3000;
+            m.SetShaderPassEnabled("ShadowCaster", false);
+            invisible = m;
+            return m;
+        }
+
         public static Material Solid(Color c)
         {
             string key = "S:" + ColorUtility.ToHtmlStringRGBA(c);

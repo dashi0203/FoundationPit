@@ -99,7 +99,12 @@ It does not move. Warm air leaks around the seal. Somewhere behind it, a radio i
 HoistLab ready. Pick an item on the left, aim at the deck, LMB to place.	HoistLab готова. Выберите груз слева, наведитесь на настил, ЛКМ — поставить.
 Bump {0} m/s ({1} g)	Удар {0} м/с ({1} g)
 {0} damaged {1}%	{0}: повреждение {1}%
+A rail broke ({0})	Ограждение сломалось ({0})
 {0} fell off the platform	{0} упал с клети
+toe board	бортовая доска
+mid rail	средняя перекладина
+top rail	поручень
+{0}: {1}%	{0}: {1}%
 strapped	закреплён
 asleep	покоится
 Removed {0}	Убрано: {0}
@@ -136,6 +141,12 @@ Solid rails (old, for comparison)	Сплошное ограждение (ста�
 Gate: {0}  (G)	Дверь: {0}  (G)
 open	открыта
 closed	закрыта
+Rails	Ограждение
+Old	Старое
+Reinforced	Усиленное
+Mesh panels	Сетчатые панели
+Broken sections: {0} / {1}	Сломано секций: {0} / {1}
+Repair rails	Починить ограждение
 Cargo	Груз
 LMB place · R rotate · X delete · F strap (whole stack)	ЛКМ — поставить · R — повернуть · X — убрать · F — ремень (на весь штабель)
 (none — just look)	(ничего — только смотреть)

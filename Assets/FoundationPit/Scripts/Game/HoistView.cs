@@ -279,6 +279,26 @@ namespace FoundationPit.Game
             }
         }
 
+        /// <summary>
+        /// 藏掉平台模型自带的护栏和角柱（材质 tex_paint_yellow 那一份；没有模型时是占位的 Rail* / Post* 盒子），
+        /// 换成 PlatformPhysics 按段搭的、会断的护栏。护栏门和控制台不动。人用的护栏碰撞体（AddCollider 的）也不动。
+        /// </summary>
+        public void HideModelRails()
+        {
+            var inv = Mats.Invisible();
+            foreach (var r in Platform.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.transform.IsChildOf(Console.Root) || r.transform.IsChildOf(Gate)) continue;
+                var ms = r.sharedMaterials;
+                bool any = false;
+                for (int i = 0; i < ms.Length; i++)
+                    if (ms[i] != null && ms[i].name.StartsWith("tex_paint_yellow")) { ms[i] = inv; any = true; }
+                if (any) r.sharedMaterials = ms;
+            }
+            foreach (Transform t in Platform)
+                if ((t.name.StartsWith("Rail") || t.name.StartsWith("Post")) && t.GetComponent<Collider>() == null) t.gameObject.SetActive(false);
+        }
+
         public Vector3 CornerWorld(int c) => Platform.TransformPoint(new Vector3(Hoist.CornerX[c], 1.1f, Hoist.CornerZ[c]));
 
         public void SetGate(bool open)

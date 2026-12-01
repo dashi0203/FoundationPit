@@ -28,12 +28,22 @@ namespace FoundationPit.Game
         public bool Strapped => StrapGroup >= 0;
     }
 
-    public enum PhysEventKind { Hit, Damaged, FellOut }
+    public enum PhysEventKind { Hit, Damaged, FellOut, RailBroken }
+
+    /// <summary>一段会断的护栏（两根立柱之间的踢脚板 / 中横杆 / 扶手）：耐久在 Sim.RailPart，碰撞体在局部物理场景，画面挂在平台下面。</summary>
+    public sealed class RailSeg
+    {
+        public RailPart Part;
+        public Collider Col;
+        public GameObject Visual;
+        public Vector3 Center, Size;    // 平台局部坐标
+    }
 
     public struct PhysEvent
     {
         public PhysEventKind Kind;
         public PhysCargo Cargo;
+        public RailSeg Rail;            // RailBroken：断的是哪一段
         public float Amount;            // Hit：冲量（N·s）；Damaged：这次的损坏
         public Vector3 Local;           // 平台局部坐标
     }
@@ -44,6 +54,7 @@ namespace FoundationPit.Game
         public PhysCargo Owner;
         public PlatformPhysics Sys;
         void OnCollisionEnter(Collision c) => Sys?.OnHit(Owner, c);
+        void OnCollisionStay(Collision c) => Sys?.OnStay(Owner, c);
     }
 
     /// <summary>
@@ -74,6 +85,11 @@ namespace FoundationPit.Game
         readonly Transform view;                               // 主场景里的平台（画面挂在它下面）
         readonly GameObject staticRoot;
         readonly GameObject gateRoot, solidRails, pipeRails, gateSolid, gatePipe;
+        readonly Transform railVisuals;
+        public readonly List<RailSeg> Rails = new List<RailSeg>();
+        readonly Dictionary<Collider, RailSeg> railByCol = new Dictionary<Collider, RailSeg>();
+        int railLevel;
+        float lastDt = 1f / 120f;
         readonly Rigidbody playerProxy;
         readonly PhysMat deckMat;
         readonly Dictionary<ItemDef, PhysMat> itemMats = new Dictionary<ItemDef, PhysMat>();
@@ -104,12 +120,15 @@ namespace FoundationPit.Game
             // 护栏：照平台模型（Tools/ArtGen/assets_core.py 的 railing）—— 管子：踢脚板 0.1 m、中横杆 0.55 m、扶手 1.1 m，
             // 立柱每 0.75 m；中间是空的，矮的货可能翻过踢脚板从中横杆底下掉出去，叠高的从两根横杆之间 / 扶手上面滑出去。
             // 内表面正好在 ±1.5（吸附格贴边也不会和护栏挤）。SolidRails = true 换回一整圈实心墙（对比用）。
+            // 画面也由这里按段搭（会断的那几段要能单独藏起来）；平台模型自己的护栏用 HoistView.HideModelRails 藏掉
+            railVisuals = new GameObject("RailVisuals").transform;
+            railVisuals.SetParent(view, false);
             pipeRails = Group("PipeRails");
-            PipeRun(pipeRails, new Vector3(-Half, 0f, -Half), new Vector3(Half, 0f, -Half), Vector3.back, true, true);
-            PipeRun(pipeRails, new Vector3(Half, 0f, -Half), new Vector3(Half, 0f, Half), Vector3.right, false, true);
-            PipeRun(pipeRails, new Vector3(-Half, 0f, -Half), new Vector3(-Half, 0f, Half), Vector3.left, false, true);
-            PipeRun(pipeRails, new Vector3(0.52f, 0f, Half), new Vector3(Half, 0f, Half), Vector3.forward, true, false);
-            PipeRun(pipeRails, new Vector3(-Half, 0f, Half), new Vector3(-0.52f, 0f, Half), Vector3.forward, false, true);
+            PipeRun(pipeRails, 0, new Vector3(-Half, 0f, -Half), new Vector3(Half, 0f, -Half), Vector3.back, true, true);
+            PipeRun(pipeRails, 1, new Vector3(Half, 0f, -Half), new Vector3(Half, 0f, Half), Vector3.right, false, true);
+            PipeRun(pipeRails, 2, new Vector3(-Half, 0f, -Half), new Vector3(-Half, 0f, Half), Vector3.left, false, true);
+            PipeRun(pipeRails, 3, new Vector3(0.52f, 0f, Half), new Vector3(Half, 0f, Half), Vector3.forward, true, false);
+            PipeRun(pipeRails, 4, new Vector3(-Half, 0f, Half), new Vector3(-0.52f, 0f, Half), Vector3.forward, false, true);
             solidRails = Group("SolidRails");
             const float t = 0.06f, h = RailHeight;
             AddStatic("RailBack", new Vector3(0f, h * 0.5f, -Half - t * 0.5f), new Vector3(2f * Half + 2f * t, h, t), solidRails);
@@ -148,25 +167,96 @@ namespace FoundationPit.Game
             return g;
         }
 
-        /// <summary>一段管子护栏（a → b 沿甲板边，outward = 往外的方向）：立柱 + 扶手 + 中横杆 + 踢脚板，都放在边线外侧。</summary>
-        void PipeRun(GameObject parent, Vector3 a, Vector3 b, Vector3 outward, bool postA, bool postB)
+        Material RailMat => Mats.Textured("tex_paint_yellow", new Color(0.78f, 0.62f, 0.12f), railLevel == 0 ? 1f : (railLevel == 1 ? 0.7f : 0.5f));
+
+        /// <summary>
+        /// 一段管子护栏（a → b 沿甲板边，outward = 往外）：每 0.75 m 一根立柱（不会断），立柱之间每一跨的
+        /// 扶手 / 中横杆 / 踢脚板各是一段 RailSeg（会断）。都放在边线外侧，内表面正好在 ±1.5。
+        /// </summary>
+        void PipeRun(GameObject parent, int side, Vector3 a, Vector3 b, Vector3 outward, bool postA, bool postB)
         {
             const float post = 0.045f, rail = 0.045f, mid = 0.036f, toe = 0.1f, toeT = 0.012f;
             var d = b - a;
             float len = d.magnitude;
             bool alongX = Mathf.Abs(d.x) > Mathf.Abs(d.z);
             Vector3 Size(float l, float hgt, float thick) => alongX ? new Vector3(l, hgt, thick) : new Vector3(thick, hgt, l);
-            var c = (a + b) * 0.5f;
-            AddStatic("Top", c + outward * (rail * 0.5f) + Vector3.up * (RailHeight - rail * 0.5f), Size(len + rail, rail, rail), parent);
-            AddStatic("Mid", c + outward * (rail * 0.5f) + Vector3.up * (RailHeight * 0.5f), Size(len, mid, mid), parent);
-            AddStatic("Toe", c + outward * (toeT * 0.5f) + Vector3.up * (toe * 0.5f + 0.01f), Size(len, toe, toeT), parent);
             int n = Mathf.Max(1, Mathf.RoundToInt(len / 0.75f));
+            float spanLen = len / n;
+            for (int k = 0; k < n; k++)
+            {
+                var c = a + d * ((k + 0.5f) / n);
+                AddRail(parent, side, k, RailPartKind.Top, c + outward * (rail * 0.5f) + Vector3.up * (RailHeight - rail * 0.5f), Size(spanLen, rail, rail));
+                AddRail(parent, side, k, RailPartKind.Mid, c + outward * (rail * 0.5f) + Vector3.up * (RailHeight * 0.5f), Size(spanLen - post, mid, mid));
+                AddRail(parent, side, k, RailPartKind.Toe, c + outward * (toeT * 0.5f) + Vector3.up * (toe * 0.5f + 0.01f), Size(spanLen - post, toe, toeT));
+            }
             for (int i = 0; i <= n; i++)
             {
                 if ((i == 0 && !postA) || (i == n && !postB)) continue;
-                var p = a + d * (i / (float)n) + outward * (post * 0.5f);
-                AddStatic("Post", p + Vector3.up * (RailHeight * 0.5f), new Vector3(post, RailHeight, post), parent);
+                bool corner = (i == 0 || i == n) && !(side >= 3 && ((side == 3 && i == 0) || (side == 4 && i == n)));
+                float pw = corner ? 0.06f : post;
+                var p = a + d * (i / (float)n) + outward * (pw * 0.5f);
+                AddStatic("Post", p + Vector3.up * (RailHeight * 0.5f), new Vector3(pw, RailHeight, pw), parent);
+                MeshKit.MakeBox("Post", new Vector3(pw, RailHeight, pw), RailMat, railVisuals, p + Vector3.up * (RailHeight * 0.5f), false);
             }
+        }
+
+        void AddRail(GameObject parent, int side, int span, RailPartKind kind, Vector3 center, Vector3 size)
+        {
+            var col = AddStatic(kind.ToString(), center, size, parent);
+            var seg = new RailSeg
+            {
+                Part = new RailPart { Kind = kind, Side = side, Span = span },
+                Col = col,
+                Visual = MeshKit.MakeBox("Rail" + kind, size, RailMat, railVisuals, center, false),
+                Center = center,
+                Size = size,
+            };
+            Rails.Add(seg);
+            railByCol[col] = seg;
+        }
+
+        /// <summary>这个碰撞体是不是一段会断的护栏（准星显示耐久用）。</summary>
+        public RailSeg RailAt(Collider c) => c != null && railByCol.TryGetValue(c, out var seg) ? seg : null;
+
+        /// <summary>护栏等级：0 旧的锈管子，1 加固，2 钢板网（见 RailRules）。换等级不回血，要修就 RepairRails。</summary>
+        public int RailLevel
+        {
+            get => railLevel;
+            set
+            {
+                railLevel = Mathf.Clamp(value, 0, RailRules.MaxLevel);
+                var m = RailMat;
+                foreach (Transform t in railVisuals)
+                    foreach (var r in t.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = m;
+            }
+        }
+
+        public int RailsBroken
+        {
+            get
+            {
+                int n = 0;
+                foreach (var r in Rails) if (r.Part.Broken) n++;
+                return n;
+            }
+        }
+
+        /// <summary>全部修好（满耐久、碰撞体和画面都回来）。</summary>
+        public void RepairRails()
+        {
+            foreach (var r in Rails)
+            {
+                r.Part.Health = 1f;
+                r.Col.enabled = true;
+                r.Visual.SetActive(true);
+            }
+        }
+
+        void BreakRail(RailSeg seg)
+        {
+            seg.Col.enabled = false;
+            seg.Visual.SetActive(false);
+            Events.Add(new PhysEvent { Kind = PhysEventKind.RailBroken, Rail = seg, Local = seg.Center });
         }
 
         Collider AddStatic(string name, Vector3 center, Vector3 size, GameObject parent = null)
@@ -521,6 +611,7 @@ namespace FoundationPit.Game
                 rb.AddForce(a, ForceMode.Acceleration);
             }
 
+            lastDt = dt;
             ps.Simulate(dt);
 
             // 掉出平台（门洞 / 护栏上方 / 断缆以后翻出去）
@@ -558,6 +649,8 @@ namespace FoundationPit.Game
             var p = col.contactCount > 0 ? col.GetContact(0).point : c.Body.worldCenterOfMass;
             // 砸在甲板 / 护栏 / 控制台上的冲量传给平台（货砸货的最后也会传下去，但只在碰到静止部分时算一次）
             if (statics.Contains(col.collider)) Events.Add(new PhysEvent { Kind = PhysEventKind.Hit, Cargo = c, Amount = j, Local = p });
+            // 撞在会断的护栏上
+            if (railByCol.TryGetValue(col.collider, out var seg) && RailRules.Impact(seg.Part, j, railLevel)) BreakRail(seg);
             // 损坏：易碎货 Δv > 1.2 m/s 开始坏，别的货 > 3 m/s 才有一点
             float dmg = c.Def.Fragile ? (dv - 1.2f) * 0.35f : (dv - 3f) * 0.04f;
             if (dmg > 0.005f)
@@ -565,6 +658,14 @@ namespace FoundationPit.Game
                 c.Damage = Mathf.Clamp01(c.Damage + dmg);
                 Events.Add(new PhysEvent { Kind = PhysEventKind.Damaged, Cargo = c, Amount = dmg, Local = p });
             }
+        }
+
+        /// <summary>货一直压着护栏：这一步的冲量 / 步长 = 力。</summary>
+        internal void OnStay(PhysCargo c, Collision col)
+        {
+            if (c == null || !railByCol.TryGetValue(col.collider, out var seg) || seg.Part.Broken) return;
+            float f = col.impulse.magnitude / Mathf.Max(1e-4f, lastDt);
+            if (RailRules.Load(seg.Part, f, lastDt, railLevel)) BreakRail(seg);
         }
 
         public void Destroy()

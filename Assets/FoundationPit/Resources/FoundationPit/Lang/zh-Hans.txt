@@ -99,7 +99,12 @@ It does not move. Warm air leaks around the seal. Somewhere behind it, a radio i
 HoistLab ready. Pick an item on the left, aim at the deck, LMB to place.	HoistLab 准备好了。在左边选一种货，对准甲板，左键放下。
 Bump {0} m/s ({1} g)	撞了一下 {0} m/s（{1} g）
 {0} damaged {1}%	{0}损坏 {1}%
+A rail broke ({0})	护栏断了一截（{0}）
 {0} fell off the platform	{0}掉出了平台
+toe board	踢脚板
+mid rail	中横杆
+top rail	扶手
+{0}: {1}%	{0}：{1}%
 strapped	已绑
 asleep	静止
 Removed {0}	删掉了{0}
@@ -136,6 +141,12 @@ Solid rails (old, for comparison)	实心护栏（旧的，对比用）
 Gate: {0}  (G)	护栏门：{0}（G）
 open	开着
 closed	关着
+Rails	护栏
+Old	旧的
+Reinforced	加固
+Mesh panels	钢板网
+Broken sections: {0} / {1}	断了的段：{0} / {1}
+Repair rails	修好护栏
 Cargo	货物
 LMB place · R rotate · X delete · F strap (whole stack)	左键放下 · R 转 90° · X 删掉 · F 绑带（整堆）
 (none — just look)	（不放，只看）
