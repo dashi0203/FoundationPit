@@ -187,6 +187,17 @@ static class Program
             vib.WinchSpeed = 3f;
             for (float t = 0; t < 2f; t += 0.002f) { vib.RunningVibration(t, out _, out float ay3, out _); vmax3 = Math.Max(vmax3, Math.Abs(ay3)); }
             Check(vmax0 == 0f && vmax3 > 1.0f && vmax3 < 2.0f, "开车振动：停着为 0，3 挡约 0.15 g", $"{vmax3 / Hoist.G:F2} g");
+            var kh = new Hoist(50f) { Power = true, KnockStrength = 1f };
+            var kc = new PlatformCargo();
+            int knocks = 0;
+            kh.SetGear(3);
+            for (float t = 0; t < 10f; t += Dt)
+            {
+                kc.MassAndCenter(false, 0, 0, out float m, out float cx, out float cz);
+                kh.Step(Dt, m, cx, cz, 0f, t);
+                foreach (var e in kh.Events) if (e.Kind == HoistEventKind.Knock) knocks++;
+            }
+            Check(knocks > 10, "咯噔：开 3 挡每走一米左右顿一下", $"{knocks} 下 / 10 s");
             var light = new Hoist(50f) { Mass = 600f };
             var heavy = new Hoist(50f) { Mass = 1400f };
             Check(heavy.JogSpeedNow < light.JogSpeedNow * 0.7f, "越重手轮跟得越慢", $"{light.JogSpeedNow:F2} / {heavy.JogSpeedNow:F2} m/s");

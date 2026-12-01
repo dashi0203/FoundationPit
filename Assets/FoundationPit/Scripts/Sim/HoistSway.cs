@@ -41,6 +41,14 @@ namespace FoundationPit.Sim
         public bool Guided = true;
         public float GuideTension = 25000f;  // 每根稳绳的张力（N）；井底重锤约 2.5 t
         public float GuidedDamping = 0.04f;  // 导向套摩擦
+        /// <summary>
+        /// 导向套卡在稳绳上的静摩擦（N，只在有稳绳时）：合力不超过它，平台就卡着不动；超过了"咔"地滑一截再卡住（动摩擦 = 0.6 倍）。
+        /// 让平台一顿一顿地动，而不是平滑地晃（平滑的 0.2–0.5 Hz 摇摆最容易晕车）。0 = 关（默认，旧行为）。
+        /// </summary>
+        public float SleeveFriction;
+        public const float SleeveKinetic = 0.6f;
+        bool stuck = true;
+        public bool Stuck => stuck;
         public float FreeDamping = 0.01f;
 
         public float X, Z, VX, VZ;           // 偏移（m）/ 速度（m/s）
@@ -132,8 +140,40 @@ namespace FoundationPit.Sim
             float zeta = Guided ? GuidedDamping : FreeDamping;
             float c = 2f * zeta * (float)Math.Sqrt(k * mass);
             float oldVX = VX, oldVZ = VZ;
-            VX += (WindForceX - k * X - c * VX) / mass * dt;
-            VZ += (WindForceZ - k * Z - c * VZ) / mass * dt;
+            float fx = WindForceX - k * X - c * VX, fz = WindForceZ - k * Z - c * VZ;
+            float fs = Guided ? SleeveFriction : 0f;
+            if (fs > 0f)
+            {
+                // 导向套的粘滑：卡着时合力不够就不动；滑起来以后受动摩擦，速度过零（或很小、合力又不够）就重新卡住
+                float fmag = (float)Math.Sqrt(fx * fx + fz * fz);
+                if (stuck && fmag <= fs)
+                {
+                    VX = VZ = 0f;
+                }
+                else
+                {
+                    stuck = false;
+                    float v = (float)Math.Sqrt(VX * VX + VZ * VZ);
+                    float kx, kz;
+                    if (v > 1e-3f) { kx = -VX / v; kz = -VZ / v; }
+                    else { kx = -fx / Math.Max(1e-3f, fmag); kz = -fz / Math.Max(1e-3f, fmag); }
+                    float fk = fs * SleeveKinetic;
+                    float nvx = VX + (fx + kx * fk) / mass * dt, nvz = VZ + (fz + kz * fk) / mass * dt;
+                    // 摩擦把速度拉过零 → 卡住
+                    if (nvx * VX + nvz * VZ < 0f || ((float)Math.Sqrt(nvx * nvx + nvz * nvz) < 0.01f && fmag <= fs))
+                    {
+                        nvx = nvz = 0f;
+                        stuck = true;
+                    }
+                    VX = nvx;
+                    VZ = nvz;
+                }
+            }
+            else
+            {
+                VX += fx / mass * dt;
+                VZ += fz / mass * dt;
+            }
             X += VX * dt;
             Z += VZ * dt;
 

@@ -108,6 +108,20 @@ static class SwayTests
         for (int i = 0; i < 600; i++) brokeHeavy |= RailRules.Load(top2, 1500f, 1f / 120f, 0);
         check(!brokeLight && brokeHeavy, "护栏：压着不超过屈服力不坏，压到两倍 5 s 内断", "");
 
+        // 导向套粘滑：风小不动，风大一顿一顿地动
+        var still = new HoistSway { SleeveFriction = 300f };
+        for (int i = 0; i < 240; i++) still.Step(Dt, 50f, 72f, 1000f, 0f, 5f, 3f, 3f);     // 5 m/s：约 60 N
+        var jerk = new HoistSway { SleeveFriction = 300f };
+        int stops = 0; bool was = true;
+        for (int i = 0; i < 1200; i++)
+        {
+            float gust = 14f + 6f * (float)Math.Sin(i * Dt * 2.0);                           // 14 ± 6 m/s：约 450–1000 N
+            jerk.Step(Dt, 50f, 72f, 1000f, 0f, gust, 3f, 3f);
+            if (jerk.Stuck && !was) stops++;
+            was = jerk.Stuck;
+        }
+        check(still.X == 0f && still.Z == 0f && jerk.Z > 0.05f && stops >= 2, "导向套粘滑：风小卡着不动，风大一顿一顿地动", $"停了 {stops} 次，偏 {jerk.Z:F2} m");
+
         var s = new HoistSway { CargoAX = 0.981f * 2f };
         s.EffectiveSlope(0f, 0f, out float sx, out _);
         check(Math.Abs(sx + 0.2f) < 1e-4f, "等效坡度：平台往 +x 加速，货觉得被往 −x 推", $"{sx:F3}");

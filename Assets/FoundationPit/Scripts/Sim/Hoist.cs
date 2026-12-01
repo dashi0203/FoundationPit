@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FoundationPit.Sim
 {
-    public enum HoistEventKind { Bell, ClipStop, EndStop, Trip, RopeDamaged, RopeSnapped, Jolt, StopPressed, Reset, Power, Crash, Jog }
+    public enum HoistEventKind { Bell, ClipStop, EndStop, Trip, RopeDamaged, RopeSnapped, Jolt, StopPressed, Reset, Power, Crash, Jog, Knock }
 
     public struct HoistEvent
     {
@@ -87,6 +87,14 @@ namespace FoundationPit.Sim
         float prevDepth;
 
         public float Mass;               // 吊着的总质量（kg，不含钢缆）
+
+        /// <summary>
+        /// "咯噔"的强度（0 = 关，默认；HoistLab 里调）：钢缆接头 / 卷筒换层过天轮时，平台竖直方向猛地一顿，顺带歪一下。
+        /// 每走 0.5–1.4 m 一下，开得越快越密、越重（3 挡约 0.1 m/s 的速度突变）。Events 里是 Knock（Amount = 速度突变 m/s）。
+        /// </summary>
+        public float KnockStrength;
+        float knockTravel, nextKnock = 0.8f;
+        int knockCount;
         public readonly List<HoistEvent> Events = new List<HoistEvent>();
 
         public Hoist(float startDepth)
@@ -292,6 +300,23 @@ namespace FoundationPit.Sim
             }
             WinchAccel = (WinchSpeed - oldSpeed) / dt;
             Payout -= WinchSpeed * dt;
+            if (KnockStrength > 0f)
+            {
+                knockTravel += Math.Abs(WinchSpeed) * dt;
+                if (knockTravel >= nextKnock)
+                {
+                    knockTravel = 0f;
+                    knockCount++;
+                    float h1 = Noise.Hash(knockCount, 991), h2 = Noise.Hash(knockCount, 992), h3 = Noise.Hash(knockCount, 993);
+                    nextKnock = 0.5f + 0.9f * h1;
+                    float mag = KnockStrength * (0.02f + 0.03f * Math.Abs(WinchSpeed)) * (0.5f + h2);
+                    BounceVel += mag;                    // 往下一顿
+                    int c = (int)(h3 * 4f) % 4;          // 某一台稳车的缆过天轮：那一角多顿一下
+                    tiltVX += mag * 0.12f * Math.Sign(CornerX[c]);
+                    tiltVZ += mag * 0.12f * Math.Sign(CornerZ[c]);
+                    Events.Add(new HoistEvent { Kind = HoistEventKind.Knock, Corner = c, Amount = mag });
+                }
+            }
             if (Payout < WorldLayout.MinDepth || Payout > WorldLayout.MaxDepth)
             {
                 Payout = Math.Max(WorldLayout.MinDepth, Math.Min(WorldLayout.MaxDepth, Payout));

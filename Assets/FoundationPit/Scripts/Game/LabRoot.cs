@@ -57,6 +57,8 @@ namespace FoundationPit.Game
             audio = new AudioBank(transform);
             hoist = new Hoist(teleportDepth) { Power = true, UpClipDepth = 0f, DownClipDepth = 148f };
             prevDepth = hoist.Depth;
+            hoist.KnockStrength = 1f;     // 一卡一卡：钢缆过天轮咯噔、导向套粘滑（平滑的低频摇摆容易晕车）
+            sway.SleeveFriction = 300f;
             hoistView = new HoistView(world, hoist, new PlatformCargo(), audio) { Sway = sway };
             hoistView.HideModelRails(); // 先藏掉模型自带的护栏，再让 PlatformPhysics 按段搭会断的护栏（顺序反了会把新护栏也藏掉）
             phys = new PlatformPhysics(hoistView.Platform, "LabPlatform");
@@ -161,6 +163,8 @@ namespace FoundationPit.Game
         {
             phys.MassAndCenter(false, 0f, 0f, out float m, out float cx, out float cz);
             hoist.Step(H, m, cx, cz, PitWind.VentEnvelope(hoist.Depth) * draft, simTime);
+            foreach (var he in hoist.Events)
+                if (he.Kind == HoistEventKind.Knock) audio.Play("clunk", hoistView.CornerWorld(he.Corner) + Vector3.up * 3f, Mathf.Clamp01(he.Amount * 4f), 0.7f);
             wind.At(hoist.Depth, simTime, draft, out float wx, out float wz);
             phys.WindArea(out float ax, out float az);
             sway.Step(H, hoist.Depth, hoist.RopeLength, hoist.Mass, wx, wz, ax, az);
@@ -462,6 +466,8 @@ namespace FoundationPit.Game
                 audio.Play("ice", hoistView.Platform.position, 1f, 0.8f);
             }
             sway.Guided = GUILayout.Toggle(sway.Guided, Loc.T("Guide ropes"));
+            sway.SleeveFriction = Slider(Loc.T("Guide shoe sticking (N, 0 = smooth sway)"), sway.SleeveFriction, 0f, 1200f, "F0");
+            hoist.KnockStrength = Slider(Loc.T("Rope knocks ×"), hoist.KnockStrength, 0f, 3f, "F2");
 
             Header(Loc.T("Wind"));
             wind.SurfaceSpeed = Slider(Loc.T("Surface wind (m/s)"), wind.SurfaceSpeed, 0f, 25f, "F1");
