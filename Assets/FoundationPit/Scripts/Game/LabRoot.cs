@@ -738,10 +738,10 @@ namespace FoundationPit.Game
 
             Header(Loc.T("Platform size"));
             GUILayout.BeginHorizontal();
-            foreach (float side in new[] { 1.5f, 2f, 2.5f, 3f })
+            foreach (float side in new[] { 1.5f, 1.75f, 2f, 2.5f, 3f })
             {
                 bool cur = Mathf.Approximately(platformHalf * 2f, side);
-                if (GUILayout.Button((cur ? "● " : "") + side.ToString("0.#") + " m") && !cur) pendingHalf = side * 0.5f;
+                if (GUILayout.Button((cur ? "● " : "") + side.ToString("0.##") + " m") && !cur) pendingHalf = side * 0.5f;
             }
             GUILayout.EndHorizontal();
 
