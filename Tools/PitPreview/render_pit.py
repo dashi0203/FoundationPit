@@ -24,6 +24,12 @@ sc = bpy.context.scene
 bpy.ops.wm.obj_import(filepath=OBJ)
 for o in bpy.context.selected_objects:
     o.scale.x = -1
+# 额外的模型（比如 PitPreview --snow 导出的厚雪），环境变量 PIT_EXTRA，逗号分开
+for extra in [p for p in os.environ.get('PIT_EXTRA', '').split(',') if p]:
+    bpy.ops.wm.obj_import(filepath=extra)
+    for o in bpy.context.selected_objects:
+        o.scale.x = -1
+        o.data.shade_smooth() if hasattr(o.data, 'shade_smooth') else None
 
 # 材质：名字 = 贴图名，双线性采样，没有高光
 for m in bpy.data.materials:
@@ -107,6 +113,9 @@ SHOTS = {
     'eave':      ((-20, -9, -11), (-27, 1, -14), 20),      # 冰檐下沿往上看（冰柱和老冰接得怎么样）
     'wall_up':   ((-23, -62, -13), (-28, -36, -16), 18),   # 沿西南壁往上看（岩块、冰的下沿）
     'rock_mid':  ((-20, -62, 10), (-29, -60, 14), 22),     # 西北壁 60 m 岩块近景（刺、薄板）
+    'snow_trail': ((-47, 1.75, -15.5), (-36, 0.1, -6.5), 22),  # 坑口西边的厚雪 + 踩出来的路
+    'rim_far':   ((-46, 2.0, -6), (30, -4, 10), 45),        # 西沿看对面的坑沿（长焦：冰檐前缘、雪翻过坑沿）
+    'rim_near':  ((-38, 1.8, -20), (-26, -2.5, -18), 24),   # 站在坑沿往下看冰檐
 }
 # 深处加一盏"头灯"（跟着相机），不然 Cycles 里只有天光，60 m 以下全黑
 lamp = bpy.data.objects.new('headlamp', bpy.data.lights.new('headlamp', 'POINT'))

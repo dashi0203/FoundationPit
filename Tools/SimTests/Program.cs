@@ -350,6 +350,31 @@ static class Program
             CheckNormals(pit);
         }
 
+        Console.WriteLine("== 厚雪");
+        {
+            var snow = new SnowField((x, z) => 0f, (x, z) => x * x + z * z > 900f, (x, z) => (float)Math.Sqrt(x * x + z * z) - 30f);
+            snow.AddClear(60f, 55f, 5f, 5f, 0f, 2f, 0.15f);
+            float sum = 0f; int cnt = 0;
+            for (float x = 40f; x < 120f; x += 3.1f) for (float z = -80f; z < -10f; z += 2.9f) { sum += snow.DepthAt(x, z); cnt++; }
+            float avg = sum / cnt;
+            Check(avg > 0.5f && avg < 0.8f, $"雪平均厚 0.5–0.8 m", $"{avg:F2} m");
+            Check(snow.DepthAt(60f, 55f) < 0.2f && snow.DepthAt(31f, 0f) < 0.3f, "房子周围踩实了，坑沿变薄",
+                $"{snow.DepthAt(60f, 55f):F2} / {snow.DepthAt(31f, 0f):F2}");
+            float before = snow.DepthAt(80.1f, -40.1f);
+            snow.Stamp(80.1f, -40.1f, 0.32f, SnowField.Packed);
+            float after = snow.DepthAt(80.1f, -40.1f);
+            float rim = snow.DepthAt(80.1f + 0.45f, -40.1f);
+            Check(after < SnowField.Packed + 0.1f && rim >= snow.BaseDepth(80.1f + 0.45f, -40.1f) - 0.01f, "踩一脚：中间压到底，旁边挤出一点雪埂", $"{before:F2} → {after:F2}，旁边 {rim:F2}");
+            // 块边上的格点相邻块共享：踩在块的交界上，两边读出来一样
+            float bx = SnowField.Origin + 20 * SnowField.TileSize, bz = SnowField.Origin + 7 * SnowField.TileSize;
+            snow.Stamp(bx, bz, 0.4f, SnowField.Packed);
+            float a1 = snow.DepthAtVertex(20, 7, 0, 0), a2 = snow.DepthAtVertex(19, 7, SnowField.TileCells, 0), a3 = snow.DepthAtVertex(19, 6, SnowField.TileCells, SnowField.TileCells);
+            Check(Math.Abs(a1 - a2) < 1e-5f && Math.Abs(a1 - a3) < 1e-5f, "块交界上的格点：相邻块读出来一样（雪面不裂缝）");
+            for (int k = 0; k < 600; k++) snow.Refill(0.5f, 0.004f);
+            Check(Math.Abs(snow.DepthAt(80.1f, -40.1f) - before) < 0.02f, "暴风雪 5 分钟把脚印填平");
+            Check(SnowField.WalkFactor(0.05f) > 0.97f && SnowField.WalkFactor(0.6f) < 0.55f && SnowField.WalkFactor(0.6f) > 0.45f, "雪齐膝（0.6 m）走路慢一半，踩实的沟里不慢");
+        }
+
         Console.WriteLine("== 背包和翻译表");
         InventoryTests.Run((ok, name, detail) => Check(ok, name, detail));
         Console.WriteLine("== 风和横向晃动");

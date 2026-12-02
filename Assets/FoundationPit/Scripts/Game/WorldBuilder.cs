@@ -19,6 +19,9 @@ namespace FoundationPit.Game
     {
         public readonly Transform Root;
         readonly PitVoxels voxels = new PitVoxels();
+        public PitVoxels Voxels => voxels;
+        /// <summary>地面的厚雪（GameRoot 在建小镇前给）：Place() 摆的房子周围登记成"踩实 / 清过"。</summary>
+        public SnowField Snow;
         readonly ConcurrentQueue<(int x, int y, int z, VoxelMesh mesh)> ready = new ConcurrentQueue<(int, int, int, VoxelMesh)>();
         int total, built;
         volatile int sampled;
@@ -140,7 +143,7 @@ namespace FoundationPit.Game
                     float a = j / (float)segs * Mathf.PI * 2f;
                     float x = Mathf.Cos(a) * r, z = Mathf.Sin(a) * r;
                     // 圆环拼成方形的边：内圈正好贴着体素地面（半径 40 的圆，体素那边是方格，留 0.2 m 让它压在下面）
-                    float h = Height(x, z, r);
+                    float h = Height(x, z, r) + FarSnow(r);
                     v.Add(new Vector3(x, h, z));
                     uv.Add(new Vector2(x, z) / 4f);
                 }
@@ -167,6 +170,16 @@ namespace FoundationPit.Game
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
         }
 
+        /// <summary>雪下面的地面高度：坑口 52 m 内是体素地面（y = 0），外面是地形。</summary>
+        public static float GroundY(float x, float z)
+        {
+            float r = Mathf.Sqrt(x * x + z * z);
+            return r < WorldLayout.VoxelGroundRadius ? 0f : Height(x, z, r);
+        }
+
+        /// <summary>厚雪层（SnowField，半径 150 m）外面，地形自己把平均雪厚加上，接得上。</summary>
+        public static float FarSnow(float r) => 0.65f * Mathf.SmoothStep(0f, 1f, (r - SnowField.Radius + 4f) / 3f);
+
         public static float Height(float x, float z, float r)
         {
             float near = Mathf.SmoothStep(0f, 1f, (r - WorldLayout.VoxelGroundRadius) / 25f);
@@ -181,6 +194,12 @@ namespace FoundationPit.Game
         {
             pos.y = Height(pos.x, pos.z, Mathf.Sqrt(pos.x * pos.x + pos.z * pos.z));
             var go = Models.Spawn(id, Root, pos, Quaternion.Euler(0f, yaw, 0f), placeholder, c);
+            // 房子、站台周围的雪被踩实 / 清过（门口进得去）；小东西（路灯、电线杆）周围只薄一点
+            if (Snow != null && collide)
+            {
+                bool big = placeholder.x > 1.5f || placeholder.z > 1.5f;
+                Snow.AddClear(pos.x, pos.z, placeholder.x * 0.5f, placeholder.z * 0.5f, yaw, big ? 2.5f : 0.8f, big ? 0.15f : 0.35f);
+            }
             if (collide)
             {
                 if (Models.Has(id)) Models.AddMeshColliders(go);

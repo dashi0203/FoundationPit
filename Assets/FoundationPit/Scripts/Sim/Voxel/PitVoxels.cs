@@ -326,6 +326,16 @@ namespace FoundationPit.Sim.Voxel
                 float l = Len(Cross(Sub(b, a), Sub(c, a)));
                 var m = mat == VoxelMat.Ice && l > 1e-8f && ny / l > 0.62f ? VoxelMat.Snow : mat;
                 int ra = bi + ia, rb = bi + ib, rc = bi + ic;
+                if (m == VoxelMat.Snow && l > 1e-8f && ny / l > 0.62f)
+                {
+                    // 朝上的雪面：贴图按水平面投影（沿坑壁展开的话平面上会拉成条纹）
+                    ra = DupUV(vm, ra, a.X / tile, a.Z / tile);
+                    rb = DupUV(vm, rb, b.X / tile, b.Z / tile);
+                    rc = DupUV(vm, rc, c.X / tile, c.Z / tile);
+                    var st = vm.Triangles[(int)m];
+                    st.Add(ra); st.Add(rb); st.Add(rc);
+                    continue;
+                }
                 // 跨过 θ = ±π 的接缝：这个三角形单独复制顶点，把 u 拉到同一边
                 float ua = us[ia], ub = us[ib], uc = us[ic];
                 if (Math.Max(ua, Math.Max(ub, uc)) - Math.Min(ua, Math.Min(ub, uc)) > half)
@@ -478,6 +488,15 @@ namespace FoundationPit.Sim.Voxel
                 int A = bi + (rings - 1) * row + sIdx;
                 tri.Add(A); tri.Add(A + 1); tri.Add(tip);
             }
+        }
+
+        static int DupUV(VoxelMesh vm, int i, float u, float v)
+        {
+            vm.Positions.Add(vm.Positions[i]);
+            vm.Normals.Add(vm.Normals[i]);
+            vm.U.Add(u);
+            vm.V.Add(v);
+            return vm.Positions.Count - 1;
         }
 
         static int Dup(VoxelMesh vm, int i, float u)

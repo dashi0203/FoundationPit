@@ -165,9 +165,21 @@ def make_tileables():
     a = a * 0.6 + b * 0.4
     a = grime(a, 11, 0.35)
     save("tex_concrete_wall", a)
-    a = tex_from("snow_02", 128, sat=0.4, tint=(0.94, 0.97, 1.03), bright=1.0, contrast=0.8, lift=0.02)
-    a = np.maximum(a, a.mean() * 0.88)
-    save("tex_snow", a)
+    # 雪（2026-12-02 改成自己生成：snow_02 里有一道道棕色的小树枝 / 泥印，铺满一地像写满了字）
+    # 白里带一点冷蓝的大块明暗 + 风吹出来的细雪纹（斜向、被噪声扭一下）+ 细颗粒
+    W = TEX["tex_snow"][0]
+    big = fbm(W, 61, (2, 4, 8))
+    yy, xx = np.mgrid[0:W, 0:W].astype(np.float32) / W
+    warp = fbm(W, 62, (3, 6)) - 0.5
+    ripple = np.sin((xx * 9 + yy * 4 + warp * 1.6) * 2 * math.pi) * 0.5 + 0.5          # 环绕无缝：整数个周期
+    ripple2 = np.sin((xx * 17 - yy * 7 + warp * 2.2) * 2 * math.pi) * 0.5 + 0.5
+    grain = fbm(W, 63, (64, 128))
+    v = 0.5 + 0.55 * (big - 0.5) + 0.06 * (ripple - 0.5) * (0.4 + big) + 0.03 * (ripple2 - 0.5) + 0.1 * (grain - 0.5)
+    v = np.clip(v, 0, 1)[..., None]
+    shade = np.array([0.74, 0.79, 0.86], np.float32)   # 背阴处偏冷蓝
+    lit = np.array([0.93, 0.95, 0.97], np.float32)
+    a = shade + (lit - shade) * v
+    save("tex_snow", a, dither=0.5)
     # 坑口漏斗的冻土砂砾（2026-12-02 改成偏灰、霜更多：以前的棕色在冰下面露出一圈很突兀）
     soil = tex_from("brown_mud_02", 128, sat=0.25, tint=(0.95, 0.95, 0.97), bright=0.85, contrast=1.15)
     frost = tex_from("snow_03", 128, sat=0.2)

@@ -22,6 +22,9 @@ namespace FoundationPit.Game
         PlayerRig player;
         Interactor interactor;
         Atmosphere atmo;
+        SnowField snowField;
+        SnowView snowView;
+        readonly System.Collections.Generic.List<Vector3> snowPressers = new System.Collections.Generic.List<Vector3>();
         FirstPersonBody body;
         ConsoleView.Control handControl;
         float handWeight;
@@ -85,7 +88,17 @@ namespace FoundationPit.Game
             hoistView = new HoistView(world.Root, hoist, cargo, audio) { Sway = sway };
             cargoSys = new CargoSystem(world.Root, cargo, hoistView, audio, economy);
             world.BuildTerrain();
+            // 厚雪：先建规则（小镇的房子摆下去时登记"踩实"的地方），画面在小镇建好以后
+            var shape = world.Voxels.Shape;
+            System.Func<float, float, bool> hasGround = shape.SnowGround;
+            snowField = new SnowField(WorldBuilder.GroundY, hasGround, shape.LipDistance);
+            world.Snow = snowField;
             world.BuildTown(cargoSys, env);
+            // 井口作业区、从井口到小镇的那条踩出来的路、小镇的街
+            snowField.AddClear(0f, 40f, 9f, 11f, 0f, 3f, 0.15f);
+            snowField.AddClear(26f, 41f, 18f, 1.4f, 0f, 1.5f, 0.2f);
+            snowField.AddClear(60f, 55f, 18f, 40f, 0f, 4f, 0.22f);
+            snowView = new SnowView(world.Root, snowField, WorldBuilder.GroundY, hasGround);
             world.BuildUnderground(cargoSys);
             world.StartVoxels();
 
@@ -212,6 +225,10 @@ namespace FoundationPit.Game
 
             // ---- 人 ----
             player.SpeedFactor = cargoSys.UpdateCarry(player);
+            // 厚雪：陷在雪里，越厚走得越慢（踩出来的沟里快）
+            var feet = player.transform.position;
+            bool onSnow = feet.y - WorldBuilder.GroundY(feet.x, feet.z) < 0.25f && snowField.InRegion(feet.x, feet.z);
+            if (onSnow) player.SpeedFactor *= SnowField.WalkFactor(snowField.DepthAt(feet.x, feet.z));
             player.ControlEnabled = !UiOpen && !paused;
             player.LookLocked = hoistView.Console.Active != ConsoleView.Control.None; // 拖控件时视角冻结
             player.Tick(dt);
@@ -221,12 +238,22 @@ namespace FoundationPit.Game
                 audio.Play("thud", player.transform.position, 1f, 0.7f);
             }
             LoadPlanks(dt);
+            var feet2 = player.transform.position;
+            if (onSnow && (feet2 - feet).sqrMagnitude > 1e-5f) snowField.Stamp(feet2.x, feet2.z, 0.32f, SnowField.Packed);
             cargoSys.UpdateCarry(player);
             if (!UiOpen) interactor.Update(dt);
             else { interactor.Prompt = null; interactor.Target = null; }
 
             // ---- 环境 / 身体 ----
             atmo.Update(dt, time, player.Cam, player, vitals);
+            snowPressers.Clear();
+            foreach (var v in cargoSys.Loose)
+            {
+                if (v.Body == null || v.Go == null) continue;
+                var p = v.Go.transform.position;
+                if (PlatformPhysics.GetVelocity(v.Body).sqrMagnitude < 0.05f && p.y - WorldBuilder.GroundY(p.x, p.z) < 0.8f && snowField.InRegion(p.x, p.z)) snowPressers.Add(p);
+            }
+            snowView.Update(dt, player.Cam.transform.position, env.Blizzard(time), snowPressers);
             vitals.Step(dt, atmo.CameraInGas);
             if (atmo.CameraInGas)
             {

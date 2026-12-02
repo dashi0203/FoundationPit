@@ -467,6 +467,8 @@ namespace FoundationPit.Sim.Voxel
             float fw = r - (rs - h);
             if (InHoistCorridor(x, z)) fw = Math.Min(fw, z - (WorldLayout.NorthWallZ - 0.1f));
             float f = Math.Min(fw, -y);
+            // 52 m 外的地面交给地形（体素地面在那里降到 −1.5 m，藏在地形下面，不会从地形的起伏里冒出方块边）
+            if (r > WorldLayout.VoxelGroundRadius + 0.5f) f = Math.Min(f, Math.Max(WorldLayout.VoxelGroundRadius + 0.5f - r, -y - 1.5f));
             float floor = FloorY(x, z, r, theta);
             if (z > 10f && Math.Abs(x) < 4f) floor = Math.Min(floor, -WorldLayout.PitDepth); // 提升线底下不堆碎石（平台要下到 149 m）
             f = Math.Max(f, floor - y);
@@ -481,6 +483,37 @@ namespace FoundationPit.Sim.Voxel
 
         // ================= 冰 =================
 
+
+        /// <summary>平滑的 min（k 越大边越圆）。</summary>
+        static float SMin(float a, float b, float k)
+        {
+            float h = Math.Max(k - Math.Abs(a - b), 0f) / k;
+            return Math.Min(a, b) - h * h * k * 0.25f;
+        }
+
+        /// <summary>冰檐前缘的半径（y 是高度：前缘上下也有起伏，像挂下来的冰）。</summary>
+        float LipRadius(float u, float y)
+        {
+            int I = IceSeed * 1000;
+            return FrontRadius(u, -y) + 1.6f * (RingNoise(u, 0.5f, 3.5f, 1e6f, I + 76) - 0.5f) + 0.5f * (RingNoise(u, y, 1.4f, 1.1f, I + 77) - 0.5f);
+        }
+
+        /// <summary>冰檐有多少（0..1）：一整圈，只在提升线头上平滑收掉。</summary>
+        static float EaveMask(float theta) => SmoothStep(0.12f, 0.32f, Math.Abs(AngDiff(theta, (float)(Math.PI / 2))));
+
+        /// <summary>地面的厚雪铺在哪：岩石地面上，或者冰檐顶上（雪从坑沿翻过去）。</summary>
+        public bool SnowGround(float x, float z) => Rock(x, -0.3f, z, out _) > 0f || Ice(x, -0.15f, z) > 0f;
+
+        /// <summary>离坑沿多远（m，坑外为正）：有冰檐的地方从冰檐前缘算，雪在最后 2 m 变薄。</summary>
+        public float LipDistance(float x, float z)
+        {
+            float theta = (float)Math.Atan2(z, x);
+            float r = (float)Math.Sqrt(x * x + z * z);
+            float rim = WallRadius(0f, theta);
+            float m = EaveMask(theta);
+            if (m < 0.5f) return r - rim;
+            return r - Math.Min(rim, LipRadius(U(theta), 0f) + 0.6f);
+        }
 
         /// <summary>平滑的 max（k 越大边越圆）：冰的各部分接起来没有折痕。</summary>
         static float SMax(float a, float b, float k)
@@ -522,6 +555,8 @@ namespace FoundationPit.Sim.Voxel
             float cwid = 0.5f + Noise.Hash(cw, I + 65);                    // 这一条有多粗
             // 整片冰的厚度
             float tFull = 2.6f + 2.6f * RingFbm(u, d, 9f, 14f, I + 68, 2) + 2.5f * fall;
+            float pillar = RingNoise(u, d * 0.3f, 7f, 30f, I + 69);                       // 几米宽的竖向冰柱鼓包（远处能看出明暗）
+            tFull += 1.6f * SmoothStep(0.45f, 0.9f, pillar) * Sat(1f - d / (full + 4f));
             tFull *= 0.88f + 0.12f * (float)Math.Sqrt(bump);               // 竖向的流痕（浅）
             // 冲沟里的冰
             float gcover = Math.Max(SmoothStep(0.45f, 0.75f, Gully(u, d)), SmoothStep(0.3f, 0.7f, fall));
@@ -541,7 +576,7 @@ namespace FoundationPit.Sim.Voxel
 
             // ---- 坑沿：冰檐顶板 + 冰帘（后面是冰洞）
             // 冰檐一整圈都有（2026-12-02：收口要连续），只在提升线头上让开（平滑收掉）
-            float mask = SmoothStep(0.12f, 0.32f, Math.Abs(AngDiff(theta, (float)(Math.PI / 2))));
+            float mask = EaveMask(theta);
             if (mask > 0.01f && d < 22f)
             {
                 float rf = FrontRadius(u, d);
@@ -557,11 +592,15 @@ namespace FoundationPit.Sim.Voxel
                 float shell = Math.Min(r - inner, inner + thick - r);
                 shell = Math.Min(shell, thick - 0.8f);
                 shell = Math.Min(shell, 0.4f - y);
-                // 冰檐顶板：从地面伸到冰帘顶上，底面起伏
-                float under = -2.3f + 0.9f * (RingNoise(u, r, 4f, 3f, I + 75) - 0.5f) + 1.2f * SmoothStep(rf + 3f, rf, r);
-                float roofTop = 0.45f - 0.6f * SmoothStep(rim, rim + 4f, r);   // 往外慢慢没进地面
-                float roof = Math.Min(y - under, roofTop - y);
-                roof = Math.Min(roof, Math.Min(r - rf, rim + 4f - r));
+                // 冰檐顶板：从地面伸到冰帘顶上。截面是圆的（2026-12-02：以前前缘是一整条竖直的平面，上下棱是直角）：
+                //   前缘沿坑沿、上下都有起伏；檐顶靠近前缘鼓起一道雪脊；檐底往前缘越来越薄；上下棱用平滑 min 磨圆。
+                float lip = LipRadius(u, y);
+                float under = -2.3f + 0.9f * (RingNoise(u, r, 4f, 3f, I + 75) - 0.5f) + 1.6f * SmoothStep(lip + 3.5f, lip, r);
+                float pillow = 0.9f * RingFbm(u, 0.5f, 6f, 1e6f, I + 78, 2) - 0.2f;           // 沿坑沿高低起伏的雪枕
+                float roofTop = 0.45f + (0.35f + pillow) * Gauss(r - (lip + 1.3f), 1.6f) - 0.6f * SmoothStep(rim, rim + 4f, r);   // 雪脊；往外慢慢没进地面
+                float roof = SMin(y - under, roofTop - y, 0.9f);
+                roof = SMin(roof, r - lip, 1.1f);
+                roof = Math.Min(roof, rim + 4f - r);
                 float rimIce = SMax(shell, roof, 0.8f) - (1f - mask) * 6f;
                 f = SMax(f, rimIce, 0.8f);
             }
