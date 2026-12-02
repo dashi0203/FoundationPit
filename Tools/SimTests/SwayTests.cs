@@ -68,7 +68,7 @@ static class SwayTests
         check(jz < cz0 - 1f && Math.Abs(ox) + Math.Abs(oz) < Math.Abs(jx) + Math.Abs(jz),
             "风：风层是风巷吹出来的风，越暖越强，背离坑壁吹", $"50 m 暖 ({jx:F1},{jz:F1})  冷 ({cx0:F1},{cz0:F1})  85 m ({ox:F1},{oz:F1})");
 
-        float kTop = HoistSway.GuideStiffness(0f, 25000f), kMid = HoistSway.GuideStiffness(63f, 25000f), kBottom = HoistSway.GuideStiffness(145f, 25000f);
+        float kTop = HoistSway.GuideStiffness(0f, 25000f), kMid = HoistSway.GuideStiffness(WorldLayout.PitDepth * 0.5f, 25000f), kBottom = HoistSway.GuideStiffness(WorldLayout.PitDepth - 5f, 25000f);
         check(kTop > kMid * 1.1f && kBottom > kMid * 1.5f, "稳绳：两端硬、中间软", $"{kTop:F0} / {kMid:F0} / {kBottom:F0} N/m");
 
         var empty = new PlatformCargo();

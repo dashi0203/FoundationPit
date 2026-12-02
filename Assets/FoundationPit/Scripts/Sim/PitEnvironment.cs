@@ -33,7 +33,7 @@ namespace FoundationPit.Sim
 
         public static float TemperatureAt(float hour) => -28f + 8f * (float)Math.Sin(2 * Math.PI * (hour - 9f) / 24f);
 
-        /// <summary>毒气表面的深度：凌晨 2 点退到 140 m，下午 2 点涨到 70 m。</summary>
+        /// <summary>毒气表面的深度：凌晨 2 点退到 239 m，下午 2 点涨到 120 m。</summary>
         public float GasDepth => GasDepthAt(Hour);
 
         public static float GasDepthAt(float hour)

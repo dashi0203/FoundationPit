@@ -156,7 +156,7 @@ namespace FoundationPit.Game
             MeshKit.MakeBox("LabWall", new Vector3(24f, 156f, 0.6f), conc, world, new Vector3(0f, -76f, WorldLayout.NorthWallZ + 0.3f), false);
             var mark = Mats.Solid(new Color(0.85f, 0.75f, 0.3f));
             var mark10 = Mats.Solid(new Color(0.9f, 0.3f, 0.2f));
-            for (int d = 0; d <= 150; d += 5)
+            for (int d = 0; d <= (int)WorldLayout.PitDepth; d += 5)
                 MeshKit.MakeBox("Mark" + d, new Vector3(d % 10 == 0 ? 6f : 3f, 0.08f, 0.05f), d % 10 == 0 ? mark10 : mark, world, new Vector3(-6f, -d, WorldLayout.NorthWallZ - 0.02f), false);
             foreach (var v in WorldLayout.Vents)
                 MeshKit.MakeBox("Vent", new Vector3(2.4f, 2.8f, 0.05f), Mats.Solid(new Color(0.08f, 0.08f, 0.08f)), world, new Vector3(v.X, -v.Depth, WorldLayout.NorthWallZ - 0.03f), false);

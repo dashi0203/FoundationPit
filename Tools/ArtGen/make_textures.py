@@ -347,21 +347,22 @@ def make_console():
         a = A(down(im, W, H))
         save(name, a, bits=6, dither=0.25)
 
-    # ---- 立柱刻度 64x512：上端 = 0 m，下端 = 150 m（线性，y_px = depth / 150 * 512）。
+    # ---- 立柱刻度 64x512：上端 = 0 m，下端 = 坑底 256 m（线性，y_px = depth / 256 * 512）。2026-12-02 坑从 150 m 加深到 256 m。
     # 刻度和数字都在左半边（x < 32），右半边是浅米色底，留给代码画限位夹和指针。
     W, H = 64, 512
     im, d = ss_canvas(W, H, K, (228, 222, 202))
     d.rectangle((0, 0, 32 * K, H * K), fill=(214, 206, 182))
     fs = font(FONT_COND, int(9.5 * K))
-    for mtr in range(0, 151, 5):
-        y = mtr / 150 * H * K
+    DEPTH = 256
+    for mtr in list(range(0, DEPTH + 1, 10)) + [DEPTH]:
+        y = mtr / DEPTH * H * K
         y = min(max(y, K), H * K - K)
-        big = mtr % 25 == 0
+        big = mtr % 50 == 0 or mtr == DEPTH
         L = 13 if big else 6
         d.line((0, y, L * K, y), fill=INK, width=int(K * (2.0 if big else 1.2)))
-        if big:
-            anchor = "lt" if mtr == 0 else ("lb" if mtr == 150 else "lm")
-            d.text((14 * K, y + (K if mtr == 0 else -K if mtr == 150 else 0)), str(mtr), font=fs, fill=INK, anchor=anchor)
+        if big and not (mtr == 250 and DEPTH - mtr < 10):
+            anchor = "lt" if mtr == 0 else ("lb" if mtr == DEPTH else "lm")
+            d.text((14 * K, y + (K if mtr == 0 else -K if mtr == DEPTH else 0)), str(mtr), font=fs, fill=INK, anchor=anchor)
     d.line((32 * K, 0, 32 * K, H * K), fill=(150, 144, 126), width=K)
     a = A(down(im, W, H))
     a = grime(a, 71, 0.12)

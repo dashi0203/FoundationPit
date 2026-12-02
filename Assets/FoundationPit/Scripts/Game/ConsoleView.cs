@@ -32,7 +32,7 @@ namespace FoundationPit.Game
         const float PanelV0 = 0.81f;             // 面板下沿在 v 坐标里的值
         public const float PanelBottom = 0.91f;  // 面板下沿离甲板的高度（下排控件大约在手肘高度）
         public const float ColumnX = -0.53f;
-        public const float ColumnTop = 1.55f, ColumnBottom = 0.85f; // 0 m 和 150 m 的高度（深处的夹子低，要蹲下或站到右边去够）
+        public const float ColumnTop = 1.55f, ColumnBottom = 0.85f; // 0 m 和坑底（256 m）的高度（深处的夹子低，要蹲下或站到右边去够）
         public const float LeverDegPerGear = 12f;
         public const float WheelTickDeg = 36f; // 每 1/10 圈（5 cm）咔一声
         /// <summary>给玩家的提示（手轮锁死时说为什么）；GameRoot 接到 HUD。</summary>
@@ -302,9 +302,9 @@ namespace FoundationPit.Game
         /// <summary>两只手不操作时放在控制台下沿（世界坐标）。</summary>
         public Vector3 RestHand(bool left) => Root.TransformPoint(left ? P(-0.3f, 0.86f, 0.07f) : P(0.22f, 0.86f, 0.07f));
 
-        public static float ColumnY(float depth) => Mathf.Lerp(ColumnTop, ColumnBottom, Mathf.Clamp(depth, 0f, 150f) / 150f);
+        public static float ColumnY(float depth) => Mathf.Lerp(ColumnTop, ColumnBottom, Mathf.Clamp(depth, 0f, WorldLayout.PitDepth) / WorldLayout.PitDepth);
 
-        public static float ColumnDepth(float y) => Mathf.Clamp((ColumnTop - y) / (ColumnTop - ColumnBottom) * 150f, 0f, 150f);
+        public static float ColumnDepth(float y) => Mathf.Clamp((ColumnTop - y) / (ColumnTop - ColumnBottom) * WorldLayout.PitDepth, 0f, WorldLayout.PitDepth);
 
         public Control Pick(Collider c) => c != null && controls.TryGetValue(c, out var id) ? id : Control.None;
 

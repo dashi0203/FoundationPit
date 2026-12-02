@@ -8,7 +8,7 @@ namespace FoundationPit.Sim
     {
         public const float Cell = 0.5f;          // 大格 / 体素
         public const float PitRadius = 30f;      // 坑壁半径
-        public const float PitDepth = 150f;      // 坑底深度
+        public const float PitDepth = 256f;      // 坑底深度（2026-12-02 用户定：150 → 256 m）
         public const float VoxelGroundRadius = 52f; // 坑口周围这一圈地面是体素（漏斗最宽到 47 m，南沿雪檐再往外 10 m 没进地面）
 
         // 提升线（平台中心）
@@ -34,17 +34,17 @@ namespace FoundationPit.Sim
             new Landing("b1", "B1 Dormitory", 40f),
             new Landing("b2", "B2 Hospital", 75f),
             new Landing("b3", "B3 Workshop", 110f),
-            new Landing("core", "Core residential gate", 145f),
+            new Landing("core", "Core residential gate", 250f),
         };
 
         public const float TopEndStopDepth = -1.0f;    // 顶部终端限位（平台冲过顶站 1 m 就急停）
-        public const float BottomEndStopDepth = 149.0f; // 底部终端限位
+        public const float BottomEndStopDepth = 255.0f; // 底部终端限位
         public const float MinDepth = -2.5f;           // 物理上能到的最高 / 最低
-        public const float MaxDepth = 149.6f;
+        public const float MaxDepth = 255.6f;
 
         // 环境
-        public const float GasHighDepth = 70f;   // 下午毒气最高时的表面深度
-        public const float GasLowDepth = 140f;   // 凌晨最低
+        public const float GasHighDepth = 120f;  // 下午毒气最高时的表面深度（按比例：70 / 150 → 120 / 256）
+        public const float GasLowDepth = 239f;   // 凌晨最低（2026-12-02 按原来的比例跟着坑加深：140 / 150 → 239 / 256；核心居住区大门 250 m 一直在毒气里，和以前一样）
         public const float IceSourceDepth = 55f; // 冰挂源头
         public const float IceSourceX = 1.2f;
 

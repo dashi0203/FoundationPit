@@ -46,9 +46,25 @@ namespace FoundationPit.Sim.Voxel
         static readonly V3 N3 = Norm(new V3((float)(Math.Sin(1.05) * Math.Cos(3.84)), (float)Math.Cos(1.05), (float)(Math.Sin(1.05) * Math.Sin(3.84))));
         const float LayerT = 3.2f, S1 = 2.6f, S2 = 3.4f, S3 = 4.1f;
 
-        public static readonly float[] Benches = { 30f, 47f, 63f, 80f, 97f, 114f, 131f };
+        public static readonly float[] Benches = MakeBenches();
         /// <summary>钢筋混凝土圈梁（开挖时每一层的支护）的深度：每 12 m 一道。</summary>
-        public static readonly float[] Rings = { 8f, 20f, 32f, 44f, 56f, 68f, 80f, 92f, 104f, 116f, 128f, 140f };
+        public static readonly float[] Rings = MakeRings();
+
+        /// <summary>施工台阶：从 30 m 起每 17 m 一道，到坑底前 10 m。</summary>
+        static float[] MakeBenches()
+        {
+            var l = new List<float>();
+            for (float d = 30f; d < WorldLayout.PitDepth - 10f; d += 17f) l.Add((float)Math.Round(d));
+            return l.ToArray();
+        }
+
+        /// <summary>圈梁：8 m 起每 12 m 一道，到坑底前 4 m。</summary>
+        static float[] MakeRings()
+        {
+            var l = new List<float>();
+            for (float d = 8f; d < WorldLayout.PitDepth - 4f; d += 12f) l.Add(d);
+            return l.ToArray();
+        }
         public const float RingHalfH = 0.45f;
 
         readonly List<CarveBox> structures = new List<CarveBox>();
@@ -95,7 +111,7 @@ namespace FoundationPit.Sim.Voxel
             for (int k = 0; k < Benches.Length; k++)
             {
                 int kk = k;
-                tBench[k] = new AngleTable(u => 0.3f + 1.1f * AngleNoise(u, 9f, Seed + 40 + kk));
+                tBench[k] = new AngleTable(u => (0.3f + 1.1f * AngleNoise(u, 9f, Seed + 40 + kk)) * 7f / Benches.Length); // 不管几道，一共往里收约 6 m
             }
             // 冰的参数都用 IceSeed（东边大冰瀑的位置跟着岩壁的冲沟走，固定）
             tFall = new AngleTable(u => Gauss(AngDiff(u * TwoPi, 0.05f), 0.2f));
@@ -470,7 +486,7 @@ namespace FoundationPit.Sim.Voxel
             // 52 m 外的地面交给地形（体素地面在那里降到 −1.5 m，藏在地形下面，不会从地形的起伏里冒出方块边）
             if (r > WorldLayout.VoxelGroundRadius + 0.5f) f = Math.Min(f, Math.Max(WorldLayout.VoxelGroundRadius + 0.5f - r, -y - 1.5f));
             float floor = FloorY(x, z, r, theta);
-            if (z > 10f && Math.Abs(x) < 4f) floor = Math.Min(floor, -WorldLayout.PitDepth); // 提升线底下不堆碎石（平台要下到 149 m）
+            if (z > 10f && Math.Abs(x) < 4f) floor = Math.Min(floor, -WorldLayout.PitDepth); // 提升线底下不堆碎石（平台要下到底部限位）
             f = Math.Max(f, floor - y);
             return Math.Min(f, CarveField(x, y, z));
         }

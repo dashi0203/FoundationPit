@@ -41,12 +41,12 @@ Controls on the left half are worked with the left hand, the right half with the
 
 **Power lamp**　Green = power on.
 
-**Depth column**　The yellow pointer follows the platform, 0 m at the top, 150 m at the bottom. The two limit clips sit on it.
+**Depth column**　The yellow pointer follows the platform, 0 m at the top, 256 m at the bottom. The two limit clips sit on it.
 
 **Plumb bob**　Always hangs straight down; if it is off-centre, the platform is tilted.
 ---
 # 3. Going down
-**Before you leave**　Close the gate (with it open, cargo slides out through the gap). Place the cargo, strap what needs strapping (F, six straps). Check the time: the gas sinks to 140 m at 02:00 and rises to 70 m at 14:00.
+**Before you leave**　Close the gate (with it open, cargo slides out through the gap). Place the cargo, strap what needs strapping (F, six straps). Check the time: the gas sinks to 239 m at 02:00 and rises to 120 m at 14:00.
 
 **Procedure**
 1. Power on.
@@ -57,7 +57,7 @@ Controls on the left half are worked with the left hand, the right half with the
 6. At the clip the platform stops by itself. The faster and heavier, the further it overshoots (fully loaded in notch 3, about 8 m going down).
 7. Lever back to **0**; line up the floor with the fine wheel.
 
-**Landings**　surface station 0 m · shallow base 12 m · B1 dormitory 40 m · B2 hospital 75 m (scaffold to the east) · B3 workshop 110 m · core residential gate 145 m
+**Landings**　surface station 0 m · shallow base 12 m · B1 dormitory 40 m · B2 hospital 75 m (scaffold to the east) · B3 workshop 110 m · core residential gate 250 m
 ---
 # 4. Loading and balance
 Hold cargo over the deck: a frame snaps to the 0.5 m grid, **green fits, red does not**, R turns it 90°. The console takes the two middle cells of one side.
@@ -89,7 +89,7 @@ At load 1.0, notch 3 trips in about 10 seconds, notch 1 in about 36. Low notches
 # 6. Protections
 **Reaching a limit clip**　Power cut, smooth stop (with a little overshoot). Lever to 0. You cannot continue in the same direction until you move the clip; the other direction is free.
 
-**End stops** (1 m above the surface station / 149 m)　The safety brake slams on, a hard jolt. Lever to 0, then go the other way.
+**End stops** (1 m above the surface station / 255 m)　The safety brake slams on, a hard jolt. Lever to 0, then go the other way.
 
 **Trip** (a winch overheated)　All four stop; that corner's lamp stays lit. Lever to 0, **wait until every lamp has gone dark**, click STOP to reset.
 
@@ -114,7 +114,7 @@ After a power cut, trip, emergency stop or clip stop, **the lever must go back t
 The smoother you drive, the safer the ropes. Deep down the ropes are long and springy: after a hard stop the platform bounces several times, and those bounces are what make cargo slide and fragile things break.
 ---
 # 8. Environment
-**Gas**　In the bottom of the pit; its surface moves between 70 m (afternoon) and 140 m (before dawn). In the gas the view turns yellow-green, you cough and the filter runs down (about 35 seconds); then it hurts you. Go up.
+**Gas**　In the bottom of the pit; its surface moves between 120 m (afternoon) and 239 m (before dawn). In the gas the view turns yellow-green, you cough and the filter runs down (about 35 seconds); then it hurts you. Go up.
 
 **Draught layer**　Two old ventilation drifts open in the north wall at 50 m and 63 m; stronger the warmer it is (strongest in the afternoon, calm before dawn). The wind blows out of the mouths across the platform, shoving it away from the wall and setting it swinging; at the peaks loose cargo slides. Strap down and shift down before you pass through; don't stop in front of a vent.
 

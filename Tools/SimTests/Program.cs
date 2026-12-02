@@ -276,7 +276,7 @@ static class Program
 
         Console.WriteLine("== 环境");
         {
-            Check(Math.Abs(PitEnvironment.GasDepthAt(2f) - 140f) < 0.01f && Math.Abs(PitEnvironment.GasDepthAt(14f) - 70f) < 0.01f, "毒气：凌晨 2 点退到 140 m，下午 2 点涨到 70 m");
+            Check(Math.Abs(PitEnvironment.GasDepthAt(2f) - 239f) < 0.01f && Math.Abs(PitEnvironment.GasDepthAt(14f) - 120f) < 0.01f, "毒气：凌晨 2 点退到 239 m，下午 2 点涨到 120 m（256 m 的坑，按原来的比例）");
             Check(PitEnvironment.IceFallAt(12f) == 0f && PitEnvironment.IceFallAt(8f) > 0.8f, "落冰只在早上回暖时");
             var env = new PitEnvironment { Hour = 3f };
             float night = env.DraftAt(50f);
@@ -346,7 +346,7 @@ static class Program
                         if (cm != null) tris += cm.TriangleCount;
                     }
             Check(tris > 1000, $"整个坑：{need} 个区块，{tris} 个三角，用时 {sw.ElapsedMilliseconds} ms");
-            Check(tris < 1500000, "三角面数在可接受范围内");
+            Check(tris < 2600000, "三角面数在可接受范围内（256 m 的坑）");
             CheckNormals(pit);
         }
 

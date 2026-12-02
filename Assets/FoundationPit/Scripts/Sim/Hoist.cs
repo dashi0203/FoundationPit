@@ -241,7 +241,7 @@ namespace FoundationPit.Sim
         /// <summary>手轮还领先平台多少（m，+ = 往上）；0 = 跟上了。</summary>
         public float JogPending => float.IsNaN(jogTarget) ? 0f : Payout - jogTarget;
 
-        public static float SnapClip(float depth) => (float)Math.Round(Math.Max(0f, Math.Min(150f, depth)) / 0.5f) * 0.5f;
+        public static float SnapClip(float depth) => (float)Math.Round(Math.Max(0f, Math.Min(WorldLayout.PitDepth, depth)) / 0.5f) * 0.5f;
 
         public void SetUpClip(float depth) => UpClipDepth = SnapClip(depth);
 

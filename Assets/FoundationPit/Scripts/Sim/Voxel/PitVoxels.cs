@@ -36,7 +36,7 @@ namespace FoundationPit.Sim.Voxel
         public const float MeshCell = 0.5f;           // 出网格的采样间距
         public const float RegionMinX = -56f, RegionMaxX = 56f;
         public const float RegionMinZ = -56f, RegionMaxZ = 60f;
-        public const float RegionMinY = -152f, RegionMaxY = 8f;
+        public const float RegionMinY = -WorldLayout.PitDepth - 2f, RegionMaxY = 8f;
         public const float TileMeters = 2f;           // 一张贴图铺 2 m
 
         public readonly List<CarveBox> Carves = new List<CarveBox>();
