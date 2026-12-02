@@ -66,6 +66,7 @@ namespace FoundationPit.Game
         public static bool RotateHeld => Held(Key.R);
         public static bool RotateUp => K != null && K[Key.R].wasReleasedThisFrame;
         public static bool WalkToggleDown => Down(Key.P);
+        public static bool AltHeld => Held(Key.LeftAlt) || Held(Key.RightAlt);
 #else
         static bool Held(KeyCode key) => Input.GetKey(key);
         static bool Down(KeyCode key) => Input.GetKeyDown(key);
@@ -111,6 +112,7 @@ namespace FoundationPit.Game
         public static bool RotateHeld => Held(KeyCode.R);
         public static bool RotateUp => Input.GetKeyUp(KeyCode.R);
         public static bool WalkToggleDown => Down(KeyCode.P);
+        public static bool AltHeld => Held(KeyCode.LeftAlt) || Held(KeyCode.RightAlt);
 #endif
     }
 }

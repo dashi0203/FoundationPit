@@ -63,32 +63,23 @@ The buyer's truck comes every third day (cash).	收购车每三天来一次（�
 Console: aim at a control and hold LMB to drag it. Power on, set the red clip, push the lever down.	控制台：准星对准控件，按住左键拖。合闸，设好红色夹子，把手柄往下推。
 recycler_skinned.fbx is missing: no body.	缺少 recycler_skinned.fbx：没有身体。
 IceLab: digging the ice wall…	攀冰实验场景：正在生成冰壁……
-Ready. Face the ice and swing with LMB / RMB.	好了。面朝冰壁，用左键 / 右键挥镐。
-Hard brittle ice — 2–3 swings	又硬又脆的冰 —— 要打 2–3 下
-Good ice — one swing	好冰 —— 一下就稳
-Rotten ice — sticks, then slides out	腐冰 —— 插得进去，但会慢慢滑出来
-Rock — the axe bounces off	岩石 —— 镐会弹开
-Snow — no hold	雪 —— 挂不住
-(out of reach)	（够不着）
-That's the only axe holding you.	你就靠这一只镐挂着。
-Too tired to swing.	累得挥不动了。
+Ready. Face the ice and swing with LMB.	好了。面朝冰壁，按左键挥镐。
 Fell {0} m — fine.	掉了 {0} m —— 没事。
 Fell {0} m — hurt (would limp, drop what's in hand).	掉了 {0} m —— 受伤（会瘸，手上的东西掉了）。
 Fell {0} m — in the game: wake up at home, cargo lost.	掉了 {0} m —— 游戏里：在家门口醒来，货没了。
-Need both axes in, and the stamina, to lunge.	要两只镐都插着、体力也够，才能跳起来插镐。
+Need both axes in to lunge.	两只镐都插着才能跳起插镐。
 Let go.	松手了。
 Climbed over.	翻上去了。
-The axe ripped out of the rotten ice!	镐从腐冰里滑出来了！
 No strength left — you let go.	没力气了 —— 手松开了。
 Missed the lunge.	跳起来没插住。
+Rock — the axe bounces off	岩石 —— 镐会弹开
+Snow — no hold	雪 —— 挂不住
 Stamina {0} / {1}	体力 {0} / {1}
-crampons in	冰爪踩住了
-LMB / RMB: swing left / right axe at the ice	左键 / 右键：挥左镐 / 右镐砸冰
-LMB / RMB: re-swing an axe (the other one must hold) · Space: lunge · C: let go · W: climb over the top	左键 / 右键：拔出一只镐重新挥（另一只要插着）· 空格：跳起插镐 · C：松手 · W：翻上去
-Now! LMB / RMB to stick an axe	就现在！左键 / 右键插镐
-Falling — LMB / RMB to try to catch the ice	在往下掉 —— 左键 / 右键试着插住冰
-IceLab — Tab: free the mouse	攀冰实验场景 —— Tab：放出鼠标
-Time {0}:00 · 0 °C line at {1} m	时间 {0}:00 · 0 °C 线在 {1} m
+LMB: swing an axe into the ice	左键：挥镐砍进冰里
+LMB: swing the free axe · WASD: move (pulls out the first axe) · Space: lunge · C: let go · W at the top: climb over	左键：挥空着的那只镐 · WASD：移动（先插的那只拔出来）· 空格：跳起插镐 · C：松手 · 到顶按 W：翻上去
+Now! LMB to stick an axe	就现在！左键插镐
+Falling — LMB to try to catch the ice	在往下掉 —— 左键试着插住冰
+IceLab — Tab or hold Alt: free the mouse	攀冰实验场景 —— Tab 或按住 Alt：放出鼠标
 Carried weight {0} kg	背的重量 {0} kg
 Infinite stamina	无限体力
 Stamina drain × {0}	体力消耗 × {0}
@@ -98,9 +89,13 @@ lunging	跳起插镐
 falling	下落
 Depth {0} m · {1}	深度 {0} m · {1}
 Rim	坑沿
+Back to the rim.	回到坑沿。
 Deck 30 m	30 m 台子
+Back to the 30 m deck.	回到 30 m 台子。
 Deck 52 m	52 m 台子
+Back to the 52 m deck.	回到 52 m 台子。
 Refill stamina	体力回满
+Stamina refilled.	体力回满了。
 Main power switch	电源闸刀
 Master lever	主令手柄
 Fine wheel	微调手轮
@@ -253,3 +248,20 @@ front-left (1)	左前（1 号）
 front-right (2)	右前（2 号）
 rear-right (3)	右后（3 号）
 rear-left (4)	左后（4 号）
+# 代码里已经不用的（保留备查）
+#Ready. Face the ice and swing with LMB / RMB.	好了。面朝冰壁，用左键 / 右键挥镐。
+#Hard brittle ice — 2–3 swings	又硬又脆的冰 —— 要打 2–3 下
+#Good ice — one swing	好冰 —— 一下就稳
+#Rotten ice — sticks, then slides out	腐冰 —— 插得进去，但会慢慢滑出来
+#(out of reach)	（够不着）
+#That's the only axe holding you.	你就靠这一只镐挂着。
+#Too tired to swing.	累得挥不动了。
+#Need both axes in, and the stamina, to lunge.	要两只镐都插着、体力也够，才能跳起来插镐。
+#The axe ripped out of the rotten ice!	镐从腐冰里滑出来了！
+#crampons in	冰爪踩住了
+#LMB / RMB: swing left / right axe at the ice	左键 / 右键：挥左镐 / 右镐砸冰
+#LMB / RMB: re-swing an axe (the other one must hold) · Space: lunge · C: let go · W: climb over the top	左键 / 右键：拔出一只镐重新挥（另一只要插着）· 空格：跳起插镐 · C：松手 · W：翻上去
+#Now! LMB / RMB to stick an axe	就现在！左键 / 右键插镐
+#Falling — LMB / RMB to try to catch the ice	在往下掉 —— 左键 / 右键试着插住冰
+#IceLab — Tab: free the mouse	攀冰实验场景 —— Tab：放出鼠标
+#Time {0}:00 · 0 °C line at {1} m	时间 {0}:00 · 0 °C 线在 {1} m
