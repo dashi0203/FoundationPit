@@ -250,14 +250,16 @@ if PREVIEW:
             rig.pose.bones[name].rotation_euler = (math.radians(rx), math.radians(ry), math.radians(rz))
         bpy.ops.object.mode_set(mode='OBJECT')
 
-    # 骨骼局部 X 轴大致是身体的左右轴（roll 对齐了正面），绕 X 转 = 前后弯
+    # 骨骼的 roll 对齐了正面（局部 Z 朝角色前方 −Y，局部 Y 沿骨头），所以局部 X 朝角色的右边，
+    # 绕局部 X 转正角度 = 骨头的末端往前摆：大腿往前抬 = 正，小腿往后折（屈膝）= 负，前臂往前弯（屈肘）= 正。
+    # （2026-12-02 修：之前符号全反了，预览里膝盖、手肘都是反曲的）
     POSES = {
         'rest': {},
-        'knee_elbow': {'Thigh_L': (-50, 0, 0), 'Shin_L': (80, 0, 0), 'UpperArm_R': (-40, 0, 0), 'ForeArm_R': (-90, 0, 0)},
-        'walk': {'Thigh_L': (-30, 0, 0), 'Shin_L': (20, 0, 0), 'Thigh_R': (20, 0, 0), 'Shin_R': (45, 0, 0), 'Foot_R': (-15, 0, 0),
-                 'UpperArm_L': (20, 0, 0), 'UpperArm_R': (-25, 0, 0), 'ForeArm_R': (-30, 0, 0)},
-        'climb': {'UpperArm_L': (-150, 0, 0), 'ForeArm_L': (-40, 0, 0), 'UpperArm_R': (-120, 0, 0), 'ForeArm_R': (-70, 0, 0),
-                  'Thigh_L': (-60, 0, 0), 'Shin_L': (90, 0, 0), 'Thigh_R': (-20, 0, 0), 'Shin_R': (40, 0, 0), 'Spine': (10, 0, 0)},
+        'knee_elbow': {'Thigh_L': (50, 0, 0), 'Shin_L': (-80, 0, 0), 'UpperArm_R': (40, 0, 0), 'ForeArm_R': (90, 0, 0)},
+        'walk': {'Thigh_L': (30, 0, 0), 'Shin_L': (-10, 0, 0), 'Thigh_R': (-20, 0, 0), 'Shin_R': (-45, 0, 0), 'Foot_R': (15, 0, 0),
+                 'UpperArm_L': (-20, 0, 0), 'UpperArm_R': (25, 0, 0), 'ForeArm_R': (30, 0, 0)},
+        'climb': {'UpperArm_L': (150, 0, 0), 'ForeArm_L': (40, 0, 0), 'UpperArm_R': (120, 0, 0), 'ForeArm_R': (70, 0, 0),
+                  'Thigh_L': (60, 0, 0), 'Shin_L': (-90, 0, 0), 'Thigh_R': (20, 0, 0), 'Shin_R': (-40, 0, 0), 'Spine': (10, 0, 0)},
     }
     for name, spec in POSES.items():
         pose(spec)
