@@ -46,11 +46,15 @@ namespace FoundationPit.Game
         public void StartVoxels()
         {
             voxelMats = new Material[VoxelMesh.MaterialCount];
-            voxelMats[(int)VoxelMat.Rock] = Mats.Textured("tex_rock", new Color(0.42f, 0.4f, 0.38f));
-            voxelMats[(int)VoxelMat.RockDark] = Mats.Textured("tex_rock_dark", new Color(0.3f, 0.29f, 0.28f));
+            voxelMats[(int)VoxelMat.Rock] = Mats.Textured("tex_granite", new Color(0.45f, 0.46f, 0.48f));
+            voxelMats[(int)VoxelMat.RockDark] = Mats.Textured("tex_granite_dark", new Color(0.28f, 0.29f, 0.3f));
             voxelMats[(int)VoxelMat.Concrete] = Mats.Textured("tex_concrete_wall", new Color(0.52f, 0.52f, 0.5f));
             voxelMats[(int)VoxelMat.FrozenSoil] = Mats.Textured("tex_frozen_soil", new Color(0.4f, 0.36f, 0.33f));
             voxelMats[(int)VoxelMat.Snow] = Mats.Textured("tex_snow", new Color(0.86f, 0.88f, 0.92f));
+            // 冰是半透明的（2026-12-02 用户要的：能看出半透明就行，厚薄透光的差别以后再做）
+            voxelMats[(int)VoxelMat.Ice] = Mats.Transparent(new Color(0.9f, 0.95f, 1f, 0.6f), Mats.Texture("tex_ice_wall"));
+            voxelMats[(int)VoxelMat.RockFrost] = Mats.Textured("tex_rock_frost", new Color(0.6f, 0.62f, 0.66f));
+            voxelMats[(int)VoxelMat.Rebar] = Mats.Textured("tex_steel_rust", new Color(0.35f, 0.22f, 0.15f));
             voxelMats[0] = voxelMats[(int)VoxelMat.Rock];
             var list = new List<(int, int, int)>();
             for (int cx = 0; cx < PitVoxels.ChunkCountX; cx++)
@@ -224,13 +228,13 @@ namespace FoundationPit.Game
             PlayerHouseYaw = -90f;
             PointLight(Root, house.transform.TransformPoint(new Vector3(0f, 2.4f, 3.2f)), warm, 6f, 1f);
             Place("bus_stop", new Vector3(47f, 0f, 36f), -90f, new Vector3(4f, 2.6f, 1.5f), new Color(0.55f, 0.55f, 0.52f));
-            Place("slogan_board", new Vector3(0f, 0f, -37f), 0f, new Vector3(12f, 7f, 0.3f), new Color(0.6f, 0.25f, 0.2f));
-            Place("slogan_board", new Vector3(37f, 0f, 2f), -90f, new Vector3(12f, 7f, 0.3f), new Color(0.6f, 0.25f, 0.2f));
+            Place("slogan_board", new Vector3(0f, 0f, -60f), 0f, new Vector3(12f, 7f, 0.3f), new Color(0.6f, 0.25f, 0.2f));
+            Place("slogan_board", new Vector3(53f, 0f, 2f), -90f, new Vector3(12f, 7f, 0.3f), new Color(0.6f, 0.25f, 0.2f));
 
             for (int i = 0; i < 6; i++)
             {
                 float z = 18f + i * 14f;
-                var lamp = Place("lamp_post", new Vector3(43f, 0f, z), 90f, new Vector3(0.2f, 6f, 0.2f), new Color(0.3f, 0.3f, 0.3f));
+                var lamp = Place("lamp_post", new Vector3(47f, 0f, z), 90f, new Vector3(0.2f, 6f, 0.2f), new Color(0.3f, 0.3f, 0.3f));
                 PointLight(Root, lamp.transform.TransformPoint(new Vector3(0f, 5.6f, 0.8f)), new Color(1f, 0.82f, 0.55f), 13f, 1.3f);
             }
             for (int i = 0; i < 8; i++) Place("power_pole", new Vector3(50f + i * 9f, 0f, 104f - i * 2f), 0f, new Vector3(0.3f, 9f, 0.3f), new Color(0.35f, 0.28f, 0.2f));
@@ -239,7 +243,7 @@ namespace FoundationPit.Game
             for (int i = 0; i < 22; i++)
             {
                 float a = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float r = 44f + (float)rng.NextDouble() * 70f;
+                float r = 56f + (float)rng.NextDouble() * 60f; // 坑口（含南沿雪檐）到 54 m
                 var p = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
                 if (p.x > 40f && p.x < 80f && p.z > 15f && p.z < 95f) continue; // 小镇的路上不放
                 Place("snowbank", p, (float)rng.NextDouble() * 360f, new Vector3(4f, 1f, 2f), new Color(0.88f, 0.9f, 0.94f), false);

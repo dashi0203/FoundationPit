@@ -47,7 +47,7 @@ for name, d in [('base', 12), ('b1', 40), ('b2', 75), ('b3', 110), ('core', 145)
         place('landing', 0, -d, 30, 180)
 place('platform', 0, -40.0, HZ)
 for id_, x, z, yaw in [('ration_station', 56, 48, -90), ('capital_truck', 64, 28, 0), ('apartment_block', 100, 62, -90),
-                       ('boiler_house', 74, 88, 180), ('player_house', 44, 70, -90), ('slogan_board', 0, -37, 0), ('slogan_board', 37, 2, -90)]:
+                       ('boiler_house', 74, 88, 180), ('player_house', 44, 70, -90), ('slogan_board', 0, -60, 0), ('slogan_board', 53, 2, -90)]:
     place(id_, x, 0, z, yaw)
 
 # 钢缆 / 稳绳（简单的细圆柱）
@@ -94,7 +94,7 @@ segs = 64
 inner, outer = [], []
 for i in range(segs):
     a = i / segs * math.pi * 2
-    inner.append(bm.verts.new(U(math.cos(a) * 40, -0.02, math.sin(a) * 40)))
+    inner.append(bm.verts.new(U(math.cos(a) * 52, -0.02, math.sin(a) * 52)))
     outer.append(bm.verts.new(U(math.cos(a) * 300, -0.02, math.sin(a) * 300)))
 for i in range(segs):
     j = (i + 1) % segs

@@ -168,9 +168,10 @@ def make_tileables():
     a = tex_from("snow_02", 128, sat=0.4, tint=(0.94, 0.97, 1.03), bright=1.0, contrast=0.8, lift=0.02)
     a = np.maximum(a, a.mean() * 0.88)
     save("tex_snow", a)
-    soil = tex_from("brown_mud_02", 128, sat=0.8, tint=(1.0, 0.92, 0.85), bright=0.95, contrast=1.15)
+    # 坑口漏斗的冻土砂砾（2026-12-02 改成偏灰、霜更多：以前的棕色在冰下面露出一圈很突兀）
+    soil = tex_from("brown_mud_02", 128, sat=0.25, tint=(0.95, 0.95, 0.97), bright=0.85, contrast=1.15)
     frost = tex_from("snow_03", 128, sat=0.2)
-    m = np.clip((frost.mean(-1, keepdims=True) - 0.7) * 3.0, 0, 1) * 0.6
+    m = np.clip((frost.mean(-1, keepdims=True) - 0.62) * 3.0, 0, 1) * 0.75
     a = soil * (1 - m) + np.array([0.80, 0.83, 0.87], np.float32) * m
     save("tex_frozen_soil", a)
 
@@ -997,7 +998,71 @@ def make_recycler():
     save("tex_recycler", A(im), bits=6, dither=0.3)
 
 
+def make_pit():
+    """大坑：花岗岩、暗岩、带霜岩面、冰壁（2026-12-02）。参考的是灰色花岗岩上盖着蓝白冰瀑的质感。"""
+    W = 256
+    g = tex_from("marble_cliff_04", W, sat=0.0, tint=(0.93, 0.96, 1.03), bright=0.78, contrast=1.15, gamma=1.1)
+    g = grime(g, 31, 0.18)
+    save("tex_granite", g)
+    d = tex_from("marble_cliff_05", W, sat=0.0, tint=(0.90, 0.94, 1.0), bright=0.64, contrast=1.05, gamma=1.1)
+    d = grime(d, 33, 0.3)
+    save("tex_granite_dark", d)
+    # 带霜：雪卡在岩面亮的（凸起）地方和噪声斑块里
+    lum = g.mean(-1)
+    n = fbm(W, 35, (6, 12, 24))
+    m = np.clip((lum - lum.mean()) * 3.0 + (n - 0.45) * 2.2, 0, 1) ** 0.8
+    frost = np.array([0.86, 0.89, 0.93], np.float32) * (0.92 + 0.08 * fbm(W, 36, (16, 32)))[..., None]
+    a = g * (1 - m[..., None]) + frost * m[..., None]
+    save("tex_rock_frost", a)
+    # 冰壁：竖向流痕（横向格子多、竖向格子少的噪声）+ 大块明暗 + 气泡 + 细裂纹 + 画上去的反光条
+    st = np.zeros((W, W), np.float32)
+    for k, (cx, cy, amp) in enumerate([(24, 2, 0.5), (56, 3, 0.3), (110, 4, 0.2)]):
+        rng = np.random.default_rng(41 + k)
+        grid = rng.random((cy, cx)).astype(np.float32)
+        im = Image.fromarray((grid * 255).astype(np.uint8), "L").convert("RGB")
+        im = tile_img(im, 3).resize((W * 3, W * 3), Image.BICUBIC).crop((W, W, 2 * W, 2 * W))
+        st += np.asarray(im, np.float32)[..., 0] / 255.0 * amp
+    big = fbm(W, 44, (2, 4, 8))
+    v = np.clip(st * 0.75 + big * 0.45 - 0.1, 0, 1)
+    deep = np.array([0.40, 0.55, 0.65], np.float32)
+    mid = np.array([0.68, 0.78, 0.85], np.float32)
+    hi = np.array([0.90, 0.94, 0.97], np.float32)
+    # 乳白的冰（气泡多）一片片的
+    milk = np.clip((fbm(W, 45, (3, 6, 12)) - 0.5) * 3.0, 0, 1)[..., None]
+    t = v[..., None]
+    a = np.where(t < 0.5, deep + (mid - deep) * (t / 0.5), mid + (hi - mid) * ((t - 0.5) / 0.5))
+    a = a * (1 - milk * 0.6) + hi * milk * 0.6
+    im = I(a)
+    over = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(over)
+    rng = np.random.default_rng(47)
+    def wrapped(fn):
+        for ox in (-W, 0, W):
+            for oy in (-W, 0, W):
+                fn(ox, oy)
+    for _ in range(60):   # 气泡（半透明、竖着拉长一点）
+        x, y, r = rng.random() * W, rng.random() * W, 0.5 + rng.random() * 1.0
+        c = (225, 238, 246, 110)
+        wrapped(lambda ox, oy: dr.ellipse((x + ox - r, y + oy - r * 1.6, x + ox + r, y + oy + r * 1.6), fill=c))
+    for _ in range(3):    # 细裂纹（淡）
+        pts = [(rng.random() * W, rng.random() * W)]
+        ang = rng.random() * math.pi
+        for _ in range(6):
+            ang += (rng.random() - 0.5) * 0.9
+            L = 6 + rng.random() * 14
+            pts.append((pts[-1][0] + math.cos(ang) * L, pts[-1][1] + math.sin(ang) * L))
+        wrapped(lambda ox, oy: dr.line([(p[0] + ox, p[1] + oy) for p in pts], fill=(120, 150, 172, 120), width=1))
+    for _ in range(9):    # 反光条：细长、竖的、很亮（贴图里画的，不是高光）
+        x, y, L = rng.random() * W, rng.random() * W, 30 + rng.random() * 70
+        wd = 1 + int(rng.random() * 2)
+        wrapped(lambda ox, oy: dr.line([(x + ox, y + oy), (x + ox + (rng.random() - 0.5) * 3, y + oy + L)], fill=(232, 242, 248, 150), width=wd))
+    im = Image.alpha_composite(im.convert("RGBA"), over).convert("RGB")
+    a = A(im.filter(ImageFilter.GaussianBlur(0.7)))
+    save("tex_ice_wall", a)
+
+
 GROUPS = {
+    "pit": make_pit,
     "tileables": make_tileables,
     "console": make_console,
     "building": make_building_atlas,

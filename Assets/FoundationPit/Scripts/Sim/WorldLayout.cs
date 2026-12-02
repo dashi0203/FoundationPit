@@ -9,13 +9,13 @@ namespace FoundationPit.Sim
         public const float Cell = 0.5f;          // 大格 / 体素
         public const float PitRadius = 30f;      // 坑壁半径
         public const float PitDepth = 150f;      // 坑底深度
-        public const float VoxelGroundRadius = 40f; // 坑口周围这一圈地面是体素
+        public const float VoxelGroundRadius = 52f; // 坑口周围这一圈地面是体素（漏斗最宽到 47 m，南沿雪檐再往外 10 m 没进地面）
 
         // 提升线（平台中心）
         public const float HoistX = 0f;
         public const float HoistZ = 27f;
-        public const float NorthWallZ = 30f;     // 北壁（提升线这一段是平的竖直面）
-        public const float FlatWallHalfWidth = 12f; // 北壁平整段 x ∈ [−12, 12]
+        public const float NorthWallZ = 30f;     // 提升线的净空面：平台通道（|x| < 3 m）里岩块不伸到这前面；停靠板、门框从这里往岩体里做。
+                                                 // 2026-12-02 起北壁不再是一整面平的混凝土，是自然岩壁 + 圈梁（PitShape）
         public const float SheaveHeight = 22f;   // 天轮高度（地面以上）
 
         // 平台

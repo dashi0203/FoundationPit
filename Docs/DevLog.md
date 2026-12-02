@@ -373,3 +373,14 @@
 - 坑的方案（用户给了现代战争 2 攀冰关的截图当质感参考 + 两张剖面草图）：写成 `Docs/PitDesign.md`，剖面图 `Docs/Diagrams/pit_section.png`（脚本 `Tools/Diagrams/pit_section.py`，SVG 用 playwright 转 PNG），GDD 第二节、第三节 0、第五节落冰同步。
   - 用户定：岩石敞口、边缘冰雪收口（冰柱、冰檐都要）；上 ~50 m 是老冰冰壁，冰镐 + 冰爪攀冰；~40 m 以下冰开始化，冰镐只能跳起来瞬间插住；~70 m 以下没冰墙；坑壁上隔几层有以前工程留下的锚点站（电源 + 绳索接口），电动上升器装在上面，蹬壁下降；脚手架全程都有，越往上冻得越死，大多残破，可以拆了在缺口上重新搭；一整圈都有人工结构。
   - Claude 提议（待定）：8 个方位、3 条路线（东冰瀑线、东北电缆线、西南立面线）+ 提升线；冰的状态跟温度走（硬脆 / 好冰 / 腐冰），0 °C 线随时间移动；不加体力条；掉下去的三级兜底；Surface Nets 取代方块网格；分 P0–P5，先做 P0（坑的形状）。
+
+- 用户回答：冰镐开局就有；要体力条（参考 PEAK：背得越重越短，挂冰上慢慢掉、找歇脚点），重量只绑体力条，不再另绑挂住时间；问"三级兜底"是什么（PitDesign 4.3 补了说明）。越靠洞口越是光滑冰面，往下衔接岩壁（截图红 / 蓝框）。对 P0 要求很高：体素只是数据层，岩壁要有起伏和细分。
+- **P0 坑的形状**（`Docs/PitDesign.md` 第 10 节，渲染 `Docs/PitPreview/p0_views.png`）：
+  - 新 `Sim/Voxel/PitShape.cs`：岩体（漏斗、施工台阶、冲沟 / 扶壁、东南塌方，层理 + 三组节理切成斜面岩块）、冰（上面约 40 m 整片，下面沿冲沟，冰柱下端分开）、冰檐 + 冰帘 + 冰洞、南沿雪檐、钢筋混凝土圈梁、停靠层门框 + 停靠板。只随角度变的参数预先做成表。岩壁固定种子，冰单独 `IceSeed`。
+  - 新 `Sim/Voxel/DualContour.cs`：分块场（IPieceField）的 Dual Contouring，岩块锐边、节理面法线；`PitVoxels` 删了贪心合并，按三角形分材质（朝上积雪、斜面带霜、深处暗岩按块），加冰柱和钢筋头。体素只当数据层（`MaterialAt`）。`VoxelMat` 加 Ice / RockFrost / Rebar。
+  - 过程中用户改了几次：①不要北边那面平的混凝土墙（还有提升线那条露出来的岩石），要一层层隐约可见的钢筋混凝土 → 删平面，加圈梁，混凝土单独出网格（交线干净）；②风巷、避难所入口、墙里的结构是同一种"挖出来的"，以后程序化 + 半手工，洞口四面八方 → 风巷先不挖；③岩壁固定，冰 / 脚手架 / 入口和房间以后随机；前 40 m 全是冰、冰半透明（能看出来就行）。
+  - 新贴图 `tex_granite` / `tex_granite_dark` / `tex_rock_frost`（Poly Haven marble_cliff_04/05）、`tex_ice_wall`（自己画），`tex_frozen_soil` 改灰。冰在 Unity 里用 `Mats.Transparent`（alpha 0.6）。
+  - `VoxelGroundRadius` 40 → 52；标语牌、路灯、雪堆往外挪（坑口变宽了）。`Tools/PitPreview` 改成并行导出、带法线；新 `Tools/PitPreview/render_pit.py`（Cycles 看坑壁，深处带头灯）。
+  - 用户问 PEAK 怎么做的：公开资料只说半程序化、每 24 小时换一座山、按生物群系分段、群系有变体，具体做法没有官方说明。
+  - SimTests 87 项全过（新加 DC 盒子 / 台阶、通道净空、圈梁露出、40 m 全冰等），编译检查通过。**没在 Unity 里验证**：透明冰排序、冰柱 / 钢筋进了碰撞体、启动生成耗时、停靠平台模型和新门框叠在一起、浅层基地入口要从冰里穿。
+- 环境：新容器要 `apt-get install -y dotnet-sdk-8.0`；bpy 用 python3.11 venv `pip install bpy`（5.0.1）。Poly Haven 的 dl.polyhaven.org 能下，cdn.polyhaven.com 被代理挡。

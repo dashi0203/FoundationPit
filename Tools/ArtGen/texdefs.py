@@ -11,6 +11,11 @@ TEX = {
     "tex_concrete_wall": (128, 128, 2.0),
     "tex_snow": (128, 128, 2.0),
     "tex_frozen_soil": (128, 128, 2.0),
+    # ---- 大坑（2026-12-02，PitShape 的岩块 / 冰）----
+    "tex_granite": (256, 256, 2.0),         # 冷灰花岗岩（竖向裂纹）
+    "tex_granite_dark": (256, 256, 2.0),    # 深处湿的暗岩
+    "tex_rock_frost": (256, 256, 2.0),      # 带霜的岩面（斜面）
+    "tex_ice_wall": (256, 256, 2.0),        # 冰壁 / 冰瀑：竖向流痕、气泡、画上去的反光
     # ---- 控制台 ----
     "tex_console_paint": (128, 128, 1.0),
     "tex_gauge_face": (128, 128, None),

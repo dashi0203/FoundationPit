@@ -289,23 +289,44 @@ static class Program
 
         Console.WriteLine("== 体素");
         {
-            var g = new byte[18 * 18 * 18];
-            int P = 18;
-            g[5 + P * (5 + P * 5)] = 1;
-            var m = GreedyMesher.Mesh(g, 16, new V3(0, 0, 0), 0.5f);
-            Check(m.TriangleCount == 12, "单个体素 = 6 个面 12 个三角", $"{m.TriangleCount}");
-            Check(NormalsMatch(m), "三角形绕向和法线一致（Unity 的正面）");
-            g[6 + P * (5 + P * 5)] = 1;
-            g[7 + P * (5 + P * 5)] = 1;
-            var m2 = GreedyMesher.Mesh(g, 16, new V3(0, 0, 0), 0.5f);
-            Check(m2.TriangleCount == 12, "一排 3 个体素：相邻面合并，仍然是 6 个面", $"{m2.TriangleCount}");
+            // Dual Contouring：一个盒子（棱角要是尖的），一个两块的台阶（交点落在分界面上，法线 = 分界面法线）
+            var box = new BoxField();
+            var bm = DualContour.Mesh(box, new V3(0, 0, 0), 16, 0.5f);
+            Check(bm != null && WindingOutward(bm, new V3(4.1f, 4.2f, 4.15f)), "DC 盒子：三角形绕向朝外（Unity 正面）");
+            bool corners = true;
+            for (int k = 0; k < 8; k++)
+            {
+                var cp = new V3(4.1f + ((k & 1) != 0 ? 0.65f : -0.65f), 4.2f + ((k & 2) != 0 ? 0.65f : -0.65f), 4.15f + ((k & 4) != 0 ? 0.65f : -0.65f));
+                float best = 9f;
+                foreach (var v in bm.P) best = Math.Min(best, (float)Math.Sqrt((v.X - cp.X) * (v.X - cp.X) + (v.Y - cp.Y) * (v.Y - cp.Y) + (v.Z - cp.Z) * (v.Z - cp.Z)));
+                if (best > 0.06f) corners = false;
+            }
+            Check(corners, "DC 盒子：8 个角上都有顶点（锐角保留）");
+            var step = new StepField();
+            var smesh = DualContour.Mesh(step, new V3(0, 0, 0), 16, 0.5f);
+            bool edge = false;
+            foreach (var v in smesh.P) if (Math.Abs(v.X - 4.03f) < 0.05f && Math.Abs(v.Y - 3.1f) < 0.05f) edge = true;
+            Check(edge, "DC 分块台阶：台阶的棱落在分界面上");
 
             var pit = new PitVoxels();
             Check(pit.MaterialAt(0f, -38.5f, 33f) == VoxelMat.Air, "B1 的隧道挖开了");
             Check(pit.MaterialAt(0f, -38.5f, 26f) == VoxelMat.Air, "提升线上是空的");
-            Check(pit.MaterialAt(0f, -50f, 30.5f) == VoxelMat.Concrete, "北壁平整段是混凝土衬砌");
+            bool clear = true, beam = false;
+            for (float d = 2f; d < 148f; d += 0.5f)
+                if (pit.MaterialAt(0f, -d, 29.7f) != VoxelMat.Air && pit.MaterialAt(0f, -d, 29.7f) != VoxelMat.Concrete) clear = false;
+            Check(clear, "平台通道：岩块和冰都不伸到净空面（z = 29.9）前面");
+            Check(pit.MaterialAt(4f, -20f, 29.5f) == VoxelMat.Ice || pit.MaterialAt(4f, -20f, 29f) == VoxelMat.Ice, "提升线两边也被冰盖着（不单独露出岩石）");
+            for (int k = 0; k < 40 && !beam; k++)
+            {
+                double a = k * Math.PI * 2 / 40;
+                for (float r = 27f; r < 36f; r += 0.25f)
+                    if (pit.MaterialAt((float)(Math.Cos(a) * r), -104f, (float)(Math.Sin(a) * r)) == VoxelMat.Concrete) { beam = true; break; }
+            }
+            Check(beam, "104 m 的圈梁在坑壁上露出来（至少一处）");
             Check(pit.MaterialAt(0f, -40.25f, 33f) == VoxelMat.Concrete, "隧道地面是混凝土，高度正好在 B1（40 m）");
-            Check(pit.MaterialAt(-31.5f, -60f, 0f) != VoxelMat.Air && pit.MaterialAt(-25f, -60f, 0f) == VoxelMat.Air, "西边坑壁在半径 30 m 左右");
+            Check(pit.MaterialAt(-34.5f, -60f, 0f) != VoxelMat.Air && pit.MaterialAt(-25f, -60f, 0f) == VoxelMat.Air, "西边坑壁在半径 30 m 左右（岩块 ±1.5 m）");
+            Check(pit.MaterialAt(-25f, -100f, 0f) == VoxelMat.Air && pit.MaterialAt(-0.5f, -100f, 26f) == VoxelMat.Air, "深处的坑里和提升线上没有冰");
+            Check(pit.MaterialAt(-31.5f, -20f, 0f) == VoxelMat.Ice && pit.MaterialAt(0.5f, -25f, -31.5f) == VoxelMat.Ice, "上面 40 m 整片是冰（20、25 m 处西壁、南壁）");
             int need = 0, tris = 0;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             for (int cx = 0; cx < PitVoxels.ChunkCountX; cx++)
@@ -318,7 +339,8 @@ static class Program
                         if (cm != null) tris += cm.TriangleCount;
                     }
             Check(tris > 1000, $"整个坑：{need} 个区块，{tris} 个三角，用时 {sw.ElapsedMilliseconds} ms");
-            Check(tris < 900000, "三角面数在可接受范围内");
+            Check(tris < 1500000, "三角面数在可接受范围内");
+            CheckNormals(pit);
         }
 
         Console.WriteLine("== 背包和翻译表");
@@ -334,6 +356,61 @@ static class Program
     {
         for (int c = 0; c < 4; c++) if (h.Heat[c] > 0.7f) return false;
         return true;
+    }
+
+    sealed class BoxField : IPieceField
+    {
+        public float Value(float x, float y, float z, out long piece) { piece = 0; return ValueIn(x, y, z, 0); }
+        public float ValueIn(float x, float y, float z, long piece)
+        {
+            float qx = Math.Abs(x - 4.1f) - 0.65f, qy = Math.Abs(y - 4.2f) - 0.65f, qz = Math.Abs(z - 4.15f) - 0.65f;
+            float ox = Math.Max(qx, 0f), oy = Math.Max(qy, 0f), oz = Math.Max(qz, 0f);
+            return -((float)Math.Sqrt(ox * ox + oy * oy + oz * oz) + Math.Min(Math.Max(qx, Math.Max(qy, qz)), 0f));
+        }
+        public V3 SeamNormal(long a, long b) => new V3(0, 1, 0);
+    }
+
+    /// <summary>x &lt; 4.03 的一块地面高 2.2 m，另一块 3.1 m：两块之间是跳变。</summary>
+    sealed class StepField : IPieceField
+    {
+        public float Value(float x, float y, float z, out long piece) { piece = x < 4.03f ? 1 : 2; return ValueIn(x, y, z, piece); }
+        public float ValueIn(float x, float y, float z, long piece) => (piece == 1 ? 2.2f : 3.1f) - y;
+        public V3 SeamNormal(long a, long b) => new V3(1, 0, 0);
+    }
+
+    static bool WindingOutward(SurfaceMesh m, V3 c)
+    {
+        for (int i = 0; i < m.T.Count; i += 3)
+        {
+            var a = m.P[m.T[i]]; var b = m.P[m.T[i + 1]]; var d = m.P[m.T[i + 2]];
+            float ux = b.X - a.X, uy = b.Y - a.Y, uz = b.Z - a.Z, vx = d.X - a.X, vy = d.Y - a.Y, vz = d.Z - a.Z;
+            float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+            float gx = (a.X + b.X + d.X) / 3f - c.X, gy = (a.Y + b.Y + d.Y) / 3f - c.Y, gz = (a.Z + b.Z + d.Z) / 3f - c.Z;
+            if (nx * gx + ny * gy + nz * gz <= 0f) return false;
+        }
+        return true;
+    }
+
+    static void CheckNormals(PitVoxels pit)
+    {
+        // 抽几个区块看绕向和法线一致（岩石是平面着色，冰是平滑法线，允许和面法线差得多一点）
+        int bad = 0, total = 0;
+        foreach (var (cx, cy, cz) in new[] { (4, 10, 1), (11, 12, 7), (2, 15, 6), (6, 19, 1) })
+        {
+            var m = pit.BuildChunk(cx, cy, cz);
+            if (m == null) continue;
+            foreach (var tris in m.Triangles)
+                for (int i = 0; i < tris.Count; i += 3)
+                {
+                    var a = m.Positions[tris[i]]; var b = m.Positions[tris[i + 1]]; var c = m.Positions[tris[i + 2]];
+                    float ux = b.X - a.X, uy = b.Y - a.Y, uz = b.Z - a.Z, vx = c.X - a.X, vy = c.Y - a.Y, vz = c.Z - a.Z;
+                    float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+                    var n = m.Normals[tris[i]];
+                    total++;
+                    if (nx * n.X + ny * n.Y + nz * n.Z < 0f) bad++;
+                }
+        }
+        Check(total > 0 && bad <= total / 50, $"坑的网格：绕向和法线基本一致（{bad} / {total} 个反的）");
     }
 
     static bool NormalsMatch(VoxelMesh m)

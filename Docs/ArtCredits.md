@@ -9,12 +9,14 @@
 |---|---|---|---|
 | `blue_metal_plate` | https://polyhaven.com/a/blue_metal_plate | CC0 | `tex_paint_blue`、`tex_atlas_props` |
 | `brown_mud_02` | https://polyhaven.com/a/brown_mud_02 | CC0 | `tex_frozen_soil` |
-| `cliff_side` | https://polyhaven.com/a/cliff_side | CC0 | `tex_rock` |
+| `cliff_side` | https://polyhaven.com/a/cliff_side | CC0 | `tex_rock`（2026-12-02 起坑壁改用 `tex_granite`） |
 | `concrete_panels` | https://polyhaven.com/a/concrete_panels | CC0 | `tex_facade_panel` |
 | `concrete_slab_wall` | https://polyhaven.com/a/concrete_slab_wall | CC0 | `tex_concrete_wall` |
 | `corrugated_iron_02` | https://polyhaven.com/a/corrugated_iron_02 | CC0 | `tex_corrugated_rust`、`tex_roof_tin` |
 | `dark_rock` | https://polyhaven.com/a/dark_rock | CC0 | `tex_rock_dark` |
 | `dirty_concrete` | https://polyhaven.com/a/dirty_concrete | CC0 | `tex_concrete_wall`、`tex_concrete_old`、`tex_facade_panel` |
+| `marble_cliff_04` | https://polyhaven.com/a/marble_cliff_04 | CC0 | `tex_granite`、`tex_rock_frost`（去色调成冷灰花岗岩） |
+| `marble_cliff_05` | https://polyhaven.com/a/marble_cliff_05 | CC0 | `tex_granite_dark` |
 | `factory_brick` | https://polyhaven.com/a/factory_brick | CC0 | `tex_brick` |
 | `green_metal_rust` | https://polyhaven.com/a/green_metal_rust | CC0 | `tex_console_paint`、`tex_paint_green` |
 | `grey_plaster` | https://polyhaven.com/a/grey_plaster | CC0 | `tex_plaster`、`tex_atlas_building` |
@@ -29,3 +31,5 @@
 | `snow_02` | https://polyhaven.com/a/snow_02 | CC0 | `tex_snow` |
 | `snow_03` | https://polyhaven.com/a/snow_03 | CC0 | `tex_frozen_soil` |
 | `weathered_planks` | https://polyhaven.com/a/weathered_planks | CC0 | `tex_wood_planks`、`tex_atlas_building`、`tex_atlas_props` |
+
+`tex_ice_wall`（冰壁：竖向流痕、气泡、画上去的反光条）是 `make_textures.py` 里用噪声和 PIL 画的，不用外部素材。
