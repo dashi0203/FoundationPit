@@ -342,76 +342,131 @@ namespace FoundationPit.Sim.Voxel
         // ---------- 冰柱 ----------
 
         /// <summary>
-        /// 冰面 / 岩面朝下的地方（冰檐底、冰帘下沿、岩石悬垂）挂冰柱：按面积撒点（越浅越密越长），
-        /// 每根是 6 棱、3 段、略弯的锥体。随机数按三角形位置算，同一个三角形只在一个区块里，所以不会重复。
+        /// 冰柱（2026-12-02 重写：以前是均匀撒开的一根根圆锥，太假）。真实的冰柱沿滴水的边沿成排长：
+        ///   - 找"滴水沿"：一边是朝下的面（檐底）、另一边是朝外 / 朝上的面，而且这条边大致水平；
+        ///   - 沿边每 0.1–0.35 m 一根，按噪声成簇、有空当；长度是长尾分布（很多短的连成一条冰边，少数很长）；
+        ///   - 下表面别的地方只零星几根；岩石下面只在渗水的几段（噪声）、45 m 以上才有。
+        /// 随机数按位置算；边的两个三角形都在这个区块里才生成，所以不会重复。
         /// </summary>
         void AddIcicles(VoxelMesh vm, SurfaceMesh sm, bool onIce)
         {
             var t = sm.T;
-            float maxDepth = onIce ? 62f : 48f;
-            for (int i = 0; i < t.Count; i += 3)
+            int triCount = t.Count / 3;
+            var fn = new V3[triCount];
+            for (int i = 0; i < triCount; i++)
             {
-                V3 a = sm.P[t[i]], b = sm.P[t[i + 1]], c = sm.P[t[i + 2]];
-                var nrm = Cross(Sub(b, a), Sub(c, a));
-                float area2 = Len(nrm);
-                if (area2 < 1e-6f) continue;
-                float ny = nrm.Y / area2;
-                if (ny > -0.55f) continue;
-                float cx = (a.X + b.X + c.X) / 3f, cy = (a.Y + b.Y + c.Y) / 3f, cz = (a.Z + b.Z + c.Z) / 3f;
-                float depth = -cy;
-                if (depth > maxDepth || depth < -1.5f) continue;
-                if (cz > 10f && Math.Abs(cx) < 2.8f) continue;                            // 平台走的那一条不挂（会扎到平台）
-                if (Shape.CarveField(cx, cy, cz) < 1.5f) continue;                       // 隧道 / 房间顶上不挂
-                float k = Math.Max(0f, 1f - depth / maxDepth);
-                float density = (onIce ? 2.2f : 0.5f) * (0.35f + 0.65f * k);
-                int hx = (int)Math.Floor(cx * 64f), hy = (int)Math.Floor(cy * 64f), hz = (int)Math.Floor(cz * 64f);
-                float expect = area2 * 0.5f * density;
-                int count = (int)Math.Floor(expect + Noise.Hash3(hx, hy, hz, PitShape.Seed + 500));
-                for (int q = 0; q < count; q++)
+                var cr = Cross(Sub(sm.P[t[i * 3 + 1]], sm.P[t[i * 3]]), Sub(sm.P[t[i * 3 + 2]], sm.P[t[i * 3]]));
+                float l = Len(cr);
+                fn[i] = l < 1e-9f ? new V3(0f, 0f, 0f) : new V3(cr.X / l, cr.Y / l, cr.Z / l);
+            }
+            float maxDepth = onIce ? 62f : 45f;
+            // ---- 滴水沿
+            var edges = new Dictionary<long, int>();
+            for (int i = 0; i < triCount; i++)
+                for (int e = 0; e < 3; e++)
                 {
-                    float r1 = Noise.Hash3(hx, hy, hz, PitShape.Seed + 501 + q * 7);
-                    float r2 = Noise.Hash3(hx, hy, hz, PitShape.Seed + 502 + q * 7);
-                    if (r1 + r2 > 1f) { r1 = 1f - r1; r2 = 1f - r2; }
-                    var p = new V3(a.X + (b.X - a.X) * r1 + (c.X - a.X) * r2, a.Y + (b.Y - a.Y) * r1 + (c.Y - a.Y) * r2, a.Z + (b.Z - a.Z) * r1 + (c.Z - a.Z) * r2);
-                    float h = Noise.Hash3(hx, hy, hz, PitShape.Seed + 503 + q * 7);
-                    float len = onIce ? 0.4f + 3.0f * h * h * (0.5f + k) : 0.25f + 1.3f * h * h * (0.4f + k);
-                    float rad = 0.05f + len * 0.075f;
-                    Icicle(vm, new V3(p.X, p.Y + 0.08f, p.Z), len, rad, hx * 31 + hy * 17 + hz + q);
+                    int va = t[i * 3 + e], vb = t[i * 3 + (e + 1) % 3];
+                    long key = va < vb ? ((long)va << 32) | (uint)vb : ((long)vb << 32) | (uint)va;
+                    if (!edges.TryGetValue(key, out int other)) { edges[key] = i; continue; }
+                    // 两个三角形：一个是檐底（朝下），另一个不是
+                    int down = -1, side = -1;
+                    if (fn[i].Y < -0.45f && fn[other].Y > -0.15f) { down = i; side = other; }
+                    else if (fn[other].Y < -0.45f && fn[i].Y > -0.15f) { down = other; side = i; }
+                    if (down < 0) continue;
+                    V3 p0 = sm.P[va], p1 = sm.P[vb];
+                    var dv = Sub(p1, p0);
+                    float len = Len(dv);
+                    if (len < 1e-4f || Math.Abs(dv.Y) > len * 0.5f) continue;   // 太斜的边不是滴水沿
+                    float my = (p0.Y + p1.Y) * 0.5f;
+                    if (-my > maxDepth || -my < -1.5f) continue;
+                    float mx = (p0.X + p1.X) * 0.5f, mz = (p0.Z + p1.Z) * 0.5f;
+                    if (!IcicleAllowed(mx, my, mz, onIce)) continue;
+                    // 沿边按 0.12 m 一步，成簇：噪声决定这一段密不密、长不长
+                    int steps = Math.Max(1, (int)(len / 0.12f));
+                    for (int k = 0; k < steps; k++)
+                    {
+                        float f = (k + 0.5f) / steps;
+                        var p = new V3(p0.X + dv.X * f, p0.Y + dv.Y * f, p0.Z + dv.Z * f);
+                        int hx = (int)Math.Floor(p.X * 40f), hy = (int)Math.Floor(p.Y * 40f), hz = (int)Math.Floor(p.Z * 40f);
+                        float cluster = Noise.Smooth2(p.X / 1.3f + p.Z / 1.7f, p.Y / 2.1f + p.Z / 1.1f, PitShape.Seed + 520);
+                        float keep = onIce ? 0.15f + 0.85f * cluster : 0.6f * cluster;
+                        if (Noise.Hash3(hx, hy, hz, PitShape.Seed + 521) > keep * 0.75f) continue;
+                        float h = Noise.Hash3(hx, hy, hz, PitShape.Seed + 522);
+                        float depthK = Math.Max(0f, 1f - (-p.Y) / maxDepth);
+                        float lmax = onIce ? 0.8f + 3.6f * cluster * depthK : 0.3f + 1.2f * cluster * depthK;
+                        float L = 0.08f + lmax * h * h * h;                        // 长尾：多数短，少数很长
+                        Icicle(vm, p, L, hx * 31 + hy * 17 + hz);
+                    }
                 }
+            // ---- 下表面别的地方：零星几根
+            for (int i = 0; i < triCount; i++)
+            {
+                if (fn[i].Y > -0.6f) continue;
+                V3 a = sm.P[t[i * 3]], b = sm.P[t[i * 3 + 1]], c = sm.P[t[i * 3 + 2]];
+                float cx = (a.X + b.X + c.X) / 3f, cy = (a.Y + b.Y + c.Y) / 3f, cz = (a.Z + b.Z + c.Z) / 3f;
+                if (-cy > maxDepth || -cy < -1.5f || !IcicleAllowed(cx, cy, cz, onIce)) continue;
+                float area = Len(Cross(Sub(b, a), Sub(c, a))) * 0.5f;
+                int hx = (int)Math.Floor(cx * 64f), hy = (int)Math.Floor(cy * 64f), hz = (int)Math.Floor(cz * 64f);
+                if (Noise.Hash3(hx, hy, hz, PitShape.Seed + 530) > area * (onIce ? 0.35f : 0.04f)) continue;
+                float r1 = Noise.Hash3(hx, hy, hz, PitShape.Seed + 531), r2 = Noise.Hash3(hx, hy, hz, PitShape.Seed + 532);
+                if (r1 + r2 > 1f) { r1 = 1f - r1; r2 = 1f - r2; }
+                var p = new V3(a.X + (b.X - a.X) * r1 + (c.X - a.X) * r2, a.Y + (b.Y - a.Y) * r1 + (c.Y - a.Y) * r2, a.Z + (b.Z - a.Z) * r1 + (c.Z - a.Z) * r2);
+                float h = Noise.Hash3(hx, hy, hz, PitShape.Seed + 533);
+                Icicle(vm, p, 0.1f + 0.9f * h * h, hx + hy * 7 + hz * 13);
             }
         }
 
-        static void Icicle(VoxelMesh vm, V3 top, float len, float rad, int seed)
+        bool IcicleAllowed(float x, float y, float z, bool onIce)
         {
-            const int sides = 6;
-            float[] hs = { 0f, 0.42f, 0.78f };
-            float[] rs = { 1f, 0.6f, 0.28f };
+            if (z > 10f && Math.Abs(x) < 2.8f) return false;                   // 平台走的那一条（会扎到平台）
+            if (Shape.CarveField(x, y, z) < 1.5f) return false;               // 隧道 / 房间顶上不挂
+            if (!onIce && Noise.Smooth2(x / 6f + z / 9f, y / 8f, PitShape.Seed + 540) < 0.55f) return false; // 岩石下面：只有渗水的地方
+            return true;
+        }
+
+        /// <summary>
+        /// 一根冰柱：5 棱，细长（长 : 根部直径 ≈ 8–14），每段半径不一样（一节节的），略弯，尖是一个点。
+        /// 根部往外张开、埋进冰面 4% 长（至少 5 cm），根部的法线朝下、和檐底一致 —— 看上去是从老冰里长出来的，不是贴上去的。
+        /// </summary>
+        static void Icicle(VoxelMesh vm, V3 top, float len, int seed)
+        {
+            const int sides = 5;
+            float[] ts = { -0.06f, 0.05f, 0.2f, 0.4f, 0.6f, 0.8f };          // 每一圈在长度上的位置（负 = 埋在冰里）
+            float[] flare = { 2.2f, 1.35f, 1f, 1f, 1f, 1f };                // 根部张开
+            float[] nUp = { -0.95f, -0.7f, -0.25f, -0.25f, -0.25f, -0.25f }; // 法线的竖直分量：根部朝下，和冰面接上
+            int rings = ts.Length;
+            float rad = 0.018f + len * (0.035f + 0.025f * Noise.Hash(seed, 10));
+            float embed = Math.Max(0.05f, len * 0.06f);
             int bi = vm.Positions.Count;
             float rot = Noise.Hash(seed, 11) * 6.283f;
-            float bx = (Noise.Hash(seed, 12) - 0.5f) * 0.25f * len, bz = (Noise.Hash(seed, 13) - 0.5f) * 0.25f * len; // 弯
-            for (int ring = 0; ring < 3; ring++)
+            float bx = (Noise.Hash(seed, 12) - 0.5f) * 0.18f * len, bz = (Noise.Hash(seed, 13) - 0.5f) * 0.18f * len; // 弯
+            for (int ring = 0; ring < rings; ring++)
             {
-                float yy = top.Y - hs[ring] * len;
-                float off = hs[ring] * hs[ring];
+                float tt = Math.Max(0f, ts[ring]);
+                float yy = ring == 0 ? top.Y + embed : top.Y - tt * len;
+                float off = tt * tt;
+                float ripple = ring < 2 ? 1f : 1f + 0.22f * (Noise.Hash(seed + ring * 7, 15) - 0.5f) * 2f;   // 一节节的
+                float rr0 = rad * flare[ring] * (float)Math.Pow(1f - tt, 0.85) * ripple;
+                float nh = (float)Math.Sqrt(1f - nUp[ring] * nUp[ring]);
                 for (int sIdx = 0; sIdx <= sides; sIdx++)
                 {
                     float ang = rot + sIdx * 6.283f / sides;
                     float ca = (float)Math.Cos(ang), sa = (float)Math.Sin(ang);
-                    float rr = rad * rs[ring] * (0.85f + 0.3f * Noise.Hash(seed + ring * 13 + sIdx % sides, 14));
+                    float rr = rr0 * (ring == 0 ? 1f : 0.85f + 0.3f * Noise.Hash(seed + ring * 13 + sIdx % sides, 14));
                     vm.Positions.Add(new V3(top.X + bx * off + ca * rr, yy, top.Z + bz * off + sa * rr));
-                    vm.Normals.Add(new V3(ca * 0.95f, -0.3f, sa * 0.95f));
-                    vm.U.Add((float)sIdx / sides);
+                    vm.Normals.Add(new V3(ca * nh, nUp[ring], sa * nh));
+                    vm.U.Add((float)sIdx / sides * 0.5f);
                     vm.V.Add(yy / TileMeters);
                 }
             }
             int tip = vm.Positions.Count;
             vm.Positions.Add(new V3(top.X + bx, top.Y - len, top.Z + bz));
             vm.Normals.Add(new V3(0f, -1f, 0f));
-            vm.U.Add(0.5f);
+            vm.U.Add(0.25f);
             vm.V.Add((top.Y - len) / TileMeters);
             var tri = vm.Triangles[(int)VoxelMat.Ice];
             int row = sides + 1;
-            for (int ring = 0; ring < 2; ring++)
+            for (int ring = 0; ring < rings - 1; ring++)
                 for (int sIdx = 0; sIdx < sides; sIdx++)
                 {
                     int A = bi + ring * row + sIdx, B = A + 1, D = A + row, C = D + 1;
@@ -420,7 +475,7 @@ namespace FoundationPit.Sim.Voxel
                 }
             for (int sIdx = 0; sIdx < sides; sIdx++)
             {
-                int A = bi + 2 * row + sIdx;
+                int A = bi + (rings - 1) * row + sIdx;
                 tri.Add(A); tri.Add(A + 1); tri.Add(tip);
             }
         }

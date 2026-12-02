@@ -206,6 +206,9 @@ namespace FoundationPit.Sim.Voxel
             // 东南塌方：一大块凹进去
             float se = Gauss(AngDiff(theta, -0.75f), 0.3f);
             r += 5.5f * se * Gauss(d - 72f, 28f);
+            // 提升线背后：岩面至少在 31.8 m（平滑地往里让，不是一刀切）
+            float wc = CorridorW(theta);
+            if (wc > 0f && r < 31.8f) r += (31.8f - r) * wc;
             return r;
         }
 
@@ -215,6 +218,9 @@ namespace FoundationPit.Sim.Voxel
             float n = RingNoise(u, d + 7f * RingNoise(u, 0.5f, 30f, 1e6f, Seed + 91), 11f, 45f, Seed + 90);
             return SmoothStep(0.25f, 0.85f, n);
         }
+
+        /// <summary>提升线附近（以正北为中心 ±0.08 rad 满、0.2 rad 外为 0）。</summary>
+        static float CorridorW(float theta) => SmoothStep(0.2f, 0.08f, Math.Abs(AngDiff(theta, (float)(Math.PI / 2))));
 
         /// <summary>岩块起伏的强度：漏斗（冻土）里没有，基岩里满。</summary>
         float BlockAmp(float d, float u)
@@ -253,7 +259,8 @@ namespace FoundationPit.Sim.Voxel
         static float LayerCoord(float x, float y, float z)
         {
             float u = Dot(Nb, x, y, z);
-            return u / LayerT + 0.35f * (float)Math.Sin(u * 0.37f) + 0.2f * (float)Math.Sin(u * 1.13f + 1.7f);
+            // 扭曲量要小到导数恒为正（以前会折回去，切出很薄的片 → 截图里的黑色薄板）
+            return u / LayerT + 0.25f * (float)Math.Sin(u * 0.37f) + 0.08f * (float)Math.Sin(u * 1.13f + 1.7f);
         }
 
         static void BlockCoords(float x, float y, float z, out float lb, out float c1, out float c2, out float c3, out int i)
@@ -271,22 +278,82 @@ namespace FoundationPit.Sim.Voxel
             return Pack(i, (int)Math.Floor(c1), (int)Math.Floor(c2), (int)Math.Floor(c3));
         }
 
-        /// <summary>这一块往坑里凸出多少（m，负数 = 凹进去）；块面是一个略斜的平面。</summary>
+        /// <summary>三维值噪声（0..1）。</summary>
+        static float Noise3(float x, float y, float z, int seed)
+        {
+            int ix = (int)Math.Floor(x), iy = (int)Math.Floor(y), iz = (int)Math.Floor(z);
+            float fx = x - ix, fy = y - iy, fz = z - iz;
+            fx = fx * fx * (3f - 2f * fx); fy = fy * fy * (3f - 2f * fy); fz = fz * fz * (3f - 2f * fz);
+            float c000 = Noise.Hash3(ix, iy, iz, seed), c100 = Noise.Hash3(ix + 1, iy, iz, seed);
+            float c010 = Noise.Hash3(ix, iy + 1, iz, seed), c110 = Noise.Hash3(ix + 1, iy + 1, iz, seed);
+            float c001 = Noise.Hash3(ix, iy, iz + 1, seed), c101 = Noise.Hash3(ix + 1, iy, iz + 1, seed);
+            float c011 = Noise.Hash3(ix, iy + 1, iz + 1, seed), c111 = Noise.Hash3(ix + 1, iy + 1, iz + 1, seed);
+            float a0 = c000 + (c100 - c000) * fx, a1 = c010 + (c110 - c010) * fx;
+            float b0 = c001 + (c101 - c001) * fx, b1 = c011 + (c111 - c011) * fx;
+            float a = a0 + (a1 - a0) * fy, b = b0 + (b1 - b0) * fy;
+            return a + (b - a) * fz;
+        }
+
+        // 块中心的最小二乘：四组平面的法线固定，(Σ n nᵀ)⁻¹ 预先算好
+        static readonly float[] CenterInv = InvertNormalMatrix();
+
+        static float[] InvertNormalMatrix()
+        {
+            V3[] ns = { Nb, N1, N2, N3 };
+            double a00 = 0, a01 = 0, a02 = 0, a11 = 0, a12 = 0, a22 = 0;
+            foreach (var n in ns)
+            {
+                a00 += n.X * n.X; a01 += n.X * n.Y; a02 += n.X * n.Z;
+                a11 += n.Y * n.Y; a12 += n.Y * n.Z; a22 += n.Z * n.Z;
+            }
+            double c00 = a11 * a22 - a12 * a12, c01 = a02 * a12 - a01 * a22, c02 = a01 * a12 - a02 * a11;
+            double det = a00 * c00 + a01 * c01 + a02 * c02;
+            double c11 = a00 * a22 - a02 * a02, c12 = a01 * a02 - a00 * a12, c22 = a00 * a11 - a01 * a01;
+            return new[] { (float)(c00 / det), (float)(c01 / det), (float)(c02 / det), (float)(c11 / det), (float)(c12 / det), (float)(c22 / det) };
+        }
+
+        /// <summary>块的大致中心（世界坐标）。</summary>
+        static V3 BlockCenter(int i, int j1, int j2, int j3)
+        {
+            // 层理坐标是扭过的：牛顿法解 LayerCoord(u) = i + 0.5
+            float u = (i + 0.5f) * LayerT;
+            for (int k = 0; k < 3; k++)
+            {
+                float g = u / LayerT + 0.25f * (float)Math.Sin(u * 0.37f) + 0.08f * (float)Math.Sin(u * 1.13f + 1.7f) - (i + 0.5f);
+                float dg = 1f / LayerT + 0.25f * 0.37f * (float)Math.Cos(u * 0.37f) + 0.08f * 1.13f * (float)Math.Cos(u * 1.13f + 1.7f);
+                u -= g / dg;
+            }
+            float t1 = (j1 + 0.5f - Noise.Hash(i, Seed + 21)) * S1;
+            float t2 = (j2 + 0.5f - Noise.Hash(i, Seed + 22)) * S2;
+            float t3 = (j3 + 0.5f - Noise.Hash(i, Seed + 23)) * S3;
+            float bx = Nb.X * u + N1.X * t1 + N2.X * t2 + N3.X * t3;
+            float by = Nb.Y * u + N1.Y * t1 + N2.Y * t2 + N3.Y * t3;
+            float bz = Nb.Z * u + N1.Z * t1 + N2.Z * t2 + N3.Z * t3;
+            var m = CenterInv;
+            return new V3(m[0] * bx + m[1] * by + m[2] * bz, m[1] * bx + m[3] * by + m[4] * bz, m[2] * bx + m[4] * by + m[5] * bz);
+        }
+
+        /// <summary>
+        /// 这一块往坑里凸出多少（m，负数 = 凹进去）；块面是一个略斜的平面。
+        /// 主要的起伏按块中心取三维噪声，所以相邻的块高差不大（0.2–0.6 m 的台阶），不会一块凸出去成刺、
+        /// 也少有悬空的薄板；每块自己的随机量和倾斜都小。
+        /// </summary>
         static float BlockOffset(long piece, float x, float y, float z)
         {
             Unpack(piece, out int i, out int j1, out int j2, out int j3);
             BlockCoords(x, y, z, out float lb, out float c1, out float c2, out float c3, out _);
+            var c = BlockCenter(i, j1, j2, j3);
+            float big = (Noise3(c.X / 7f, c.Y / 7f, c.Z / 7f, Seed + 200) - 0.5f) * 2.6f
+                      + (Noise3(c.X / 2.8f, c.Y / 2.8f, c.Z / 2.8f, Seed + 201) - 0.5f) * 0.9f;
             int jj = j2 * 7919 + j3;
-            float hard = Noise.Hash(i, Seed + 11);
-            float layer = (hard - 0.55f) * 0.9f;                      // 软层凹进去，硬层留成檐
-            float blk = (Noise.Hash3(i, j1, jj, Seed + 3) - 0.5f) * 1.7f;
+            float layer = (Noise.Hash(i, Seed + 11) - 0.55f) * 0.5f;      // 软层略凹、硬层略凸
+            float blk = (Noise.Hash3(i, j1, jj, Seed + 3) - 0.5f) * 0.5f;
             float l1 = c1 - j1 - 0.5f, l2 = c2 - j2 - 0.5f, l3 = c3 - j3 - 0.5f, lu = lb - i - 0.5f;
-            // 块面是斜的平面（±25° 左右），所以岩壁是一块块有棱角的面，不是一层层的搁板
             float t1 = (Noise.Hash3(i, j1, jj, Seed + 5) - 0.5f) * 1.5f;
             float t2 = (Noise.Hash3(i, j1, jj, Seed + 6) - 0.5f) * 1.5f;
             float t3 = (Noise.Hash3(i, j1, jj, Seed + 7) - 0.5f) * 1.2f;
             float t4 = (Noise.Hash3(i, j1, jj, Seed + 8) - 0.5f) * 1.0f;
-            return layer + blk + (t1 * l1 * S1 + t2 * l2 * S2 + t4 * l3 * S3 + t3 * lu * LayerT) * 0.45f;
+            return big + layer + blk + (t1 * l1 * S1 + t2 * l2 * S2 + t4 * l3 * S3 + t3 * lu * LayerT) * 0.2f;
         }
 
         public static V3 SeamNormalOf(long a, long b)
@@ -395,7 +462,7 @@ namespace FoundationPit.Sim.Voxel
             float theta = (float)Math.Atan2(z, x);
             float u = U(theta);
             float rs = WallRadius(d, theta);
-            float amp = BlockAmp(d, u);
+            float amp = BlockAmp(d, u) * (1f - 0.6f * CorridorW(theta));
             float h = amp > 0f ? amp * BlockOffset(piece, x, y, z) : 0f;
             float fw = r - (rs - h);
             if (InHoistCorridor(x, z)) fw = Math.Min(fw, z - (WorldLayout.NorthWallZ - 0.1f));
@@ -415,8 +482,12 @@ namespace FoundationPit.Sim.Voxel
         // ================= 冰 =================
 
 
-        /// <summary>平台走的那一条（|x| &lt; 2.3 m）：冰被平台常年蹭掉，不伸到净空面前面（面上留一点起伏）。2026-12-02 起提升线不再单独露出岩石。</summary>
-        static bool InPlatformPath(float x, float z) => z > 10f && Math.Abs(x) < 2.3f;
+        /// <summary>平滑的 max（k 越大边越圆）：冰的各部分接起来没有折痕。</summary>
+        static float SMax(float a, float b, float k)
+        {
+            float h = Math.Max(k - Math.Abs(a - b), 0f) / k;
+            return Math.Max(a, b) + h * h * k * 0.25f;
+        }
 
         /// <summary>冰消失的深度（冰柱下端再上下错开 ±7 m）。</summary>
         public float IceEnd(float theta) => tIceEnd.At(U(theta));
@@ -463,11 +534,14 @@ namespace FoundationPit.Sim.Voxel
             T *= 0.8f + 0.4f * RingNoise(u, d, 3.2f, 4.5f, I + 63);       // 鼓包
             T += 0.35f * (RingNoise(u, d, 0.9f, 1.6f, I + 66) - 0.5f) * Sat(T - 0.6f);   // 小的流痕起伏
             if (d < full - 1f) T = Math.Max(T, 2.3f * nIce);                // 整片冰的地方保证盖住岩块
+            float wc = CorridorW(theta);                                    // 平台走的那一条：冰被常年蹭薄（平滑变薄，不是竖着切一刀）
+            if (wc > 0f) T = T * (1f - wc) + Math.Min(T, rs - (WorldLayout.NorthWallZ + 0.4f)) * wc;
             float f = Math.Min(r - (rs - T), T - 0.6f);                   // 薄于 0.6 m 的不要（网格会碎）
             f = Math.Min(f, Math.Min(-y, rs + 2.5f - r)); // 不高出地面；岩面后面 2.5 m 封口（藏在岩体里）
 
             // ---- 坑沿：冰檐顶板 + 冰帘（后面是冰洞）
-            float mask = tCurtain.At(u);
+            // 冰檐一整圈都有（2026-12-02：收口要连续），只在提升线头上让开（平滑收掉）
+            float mask = SmoothStep(0.12f, 0.32f, Math.Abs(AngDiff(theta, (float)(Math.PI / 2))));
             if (mask > 0.01f && d < 22f)
             {
                 float rf = FrontRadius(u, d);
@@ -479,19 +553,18 @@ namespace FoundationPit.Sim.Voxel
                 float groove = (1f - bump) * (0.25f + 0.9f * sepC);
                 float inner = rf + groove;
                 float thick = st * ((1f - sepC) + sepC * (0.5f + 0.5f * bump));
+                thick *= (float)Math.Sqrt(Sat((dc - d) / 3f));               // 下端越来越细，收成冰柱尖，不是平切
                 float shell = Math.Min(r - inner, inner + thick - r);
-                shell = Math.Min(shell, dc - d);
+                shell = Math.Min(shell, thick - 0.8f);
                 shell = Math.Min(shell, 0.4f - y);
                 // 冰檐顶板：从地面伸到冰帘顶上，底面起伏
                 float under = -2.3f + 0.9f * (RingNoise(u, r, 4f, 3f, I + 75) - 0.5f) + 1.2f * SmoothStep(rf + 3f, rf, r);
                 float roofTop = 0.45f - 0.6f * SmoothStep(rim, rim + 4f, r);   // 往外慢慢没进地面
                 float roof = Math.Min(y - under, roofTop - y);
                 roof = Math.Min(roof, Math.Min(r - rf, rim + 4f - r));
-                float rimIce = Math.Max(shell, roof) - (1f - mask) * 6f;
-                f = Math.Max(f, rimIce);
+                float rimIce = SMax(shell, roof, 0.8f) - (1f - mask) * 6f;
+                f = SMax(f, rimIce, 0.8f);
             }
-            if (InPlatformPath(x, z))
-                f = Math.Min(f, z - (WorldLayout.NorthWallZ - 0.1f + 0.35f * Noise.Smooth2(x / 0.9f, y / 1.3f, IceSeed * 1000 + 90)));
             return Math.Min(f, CarveField(x, y, z) - 0.3f);
         }
 

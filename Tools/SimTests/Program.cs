@@ -315,7 +315,14 @@ static class Program
             for (float d = 2f; d < 148f; d += 0.5f)
                 if (pit.MaterialAt(0f, -d, 29.7f) != VoxelMat.Air && pit.MaterialAt(0f, -d, 29.7f) != VoxelMat.Concrete) clear = false;
             Check(clear, "平台通道：岩块和冰都不伸到净空面（z = 29.9）前面");
-            Check(pit.MaterialAt(4f, -20f, 29.5f) == VoxelMat.Ice || pit.MaterialAt(4f, -20f, 29f) == VoxelMat.Ice, "提升线两边也被冰盖着（不单独露出岩石）");
+            bool iced = true;
+            foreach (float px in new[] { 0f, 4f, -6f })
+            {
+                var first = VoxelMat.Air;
+                for (float pz = 26f; pz < 36f && first == VoxelMat.Air; pz += 0.1f) first = pit.MaterialAt(px, -20f, pz);
+                if (first != VoxelMat.Ice) iced = false;
+            }
+            Check(iced, "提升线这一段 20 m 处也被冰盖着（从坑里往北壁看，先碰到的是冰，不单独露出岩石）");
             for (int k = 0; k < 40 && !beam; k++)
             {
                 double a = k * Math.PI * 2 / 40;

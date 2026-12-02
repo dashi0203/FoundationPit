@@ -236,9 +236,11 @@ namespace FoundationPit.Game
             var dayFog = new Color(0.6f, 0.63f, 0.68f);
             var nightFog = new Color(0.12f, 0.14f, 0.18f);
             var surfaceFog = Color.Lerp(nightFog, dayFog, daylight);
-            var pitFog = Color.Lerp(new Color(0.06f, 0.065f, 0.07f), new Color(0.02f, 0.022f, 0.025f), under);
+            // 2026-12-02：坑口 60 m 宽，天光照得下去，冰雪还反光 —— 不再一下坑就压黑，只随深度慢慢暗、偏冷
+            float deep = Mathf.Clamp01(depth / WorldLayout.PitDepth);
+            var pitFog = Color.Lerp(surfaceFog * new Color(0.9f, 0.93f, 1f), surfaceFog * new Color(0.42f, 0.45f, 0.52f), deep);
             var fog = Color.Lerp(pitFog, surfaceFog, surface);
-            float density = Mathf.Lerp(0.03f, 0.012f + 0.045f * blizzard, surface);
+            float density = Mathf.Lerp(0.016f, 0.012f + 0.045f * blizzard, surface);
             if (CameraInGas)
             {
                 float k = Mathf.Clamp01((gasY - camPos.y) / 3f);
@@ -249,7 +251,7 @@ namespace FoundationPit.Game
             RenderSettings.fogDensity = density;
             cam.backgroundColor = fog;
             var amb = Color.Lerp(new Color(0.18f, 0.2f, 0.24f), new Color(0.5f, 0.53f, 0.58f), daylight);
-            RenderSettings.ambientLight = Color.Lerp(new Color(0.035f, 0.035f, 0.04f), amb, Mathf.Clamp01(1f - depth / 20f)) * (CameraInGas ? 0.8f : 1f);
+            RenderSettings.ambientLight = amb * Mathf.Lerp(1f, 0.42f, deep) * (CameraInGas ? 0.8f : 1f);
             sun.intensity = (0.12f + 0.5f * daylight) * (1f - 0.4f * blizzard);
 
             // 雪：跟着相机，地表才下；坑里越往下越少
