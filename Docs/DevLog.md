@@ -434,3 +434,22 @@
   - `SkinnedBody`：卷手指（往哪边转按"指尖 / 拇指尖靠近握点"自动判断，左右手、FBX 轴向都不用管），握着镐时攥紧、空手半松；`HandTargets.HasAxe`（握点 + 镐头 + 镐尖方向）：手先顺着前臂，再最小地转到柄对上"握点 → 镐头"、绕柄转到镐尖朝向，扭转分给前臂 —— 手腕和柄的角度由 IK 决定；`GripPose` 给出拳头里镐的位置；`EyePoint` 给挂墙时的镜头位置；挂墙时脚尖朝下 18°（冰爪前齿）。
   - `IceLab`：镐用"握点 / 柄方向 / 镐尖方向"描述，插着的镐柄指向肩膀那边、画面上柄从镐头指向实际的拳头；挂墙时镜头放在脖子前上方，往下看时上身后仰（弓背）；挂墙约束按镐头算（肩最高到镐头下 0.4 m，最远 = 手臂 + 镐柄）。面板加了滑条：视野（默认 85°）、出手范围（默认 1.4 m）、挂着的范围、后仰角度、镜头在脖子前多远。`PlayerRig.BaseFov` 可调。
   - 三语补了 5 条，`--check` 通过；编译检查通过；SimTests 105 项全过。**没在 Unity 里验证**：握拳的样子、镐在手里的角度、挂墙低头、弓背、脚尖踢冰。
+- 用户又试了一轮：面板放出鼠标还是点不动；挂墙低头还是穿模（"颈躯干看上去还是没做骨骼"）；镐砸之前离冰面太近、常常穿进冰里；要有落点示意；开砸时手往后摆的幅度太小；左右手交替要加一点延迟；调试参数实在不行就放 Inspector。改完这一批进下一个对话。
+  - 调试参数改成 `IceLab` 组件上的公开字段（Play 时在 Hierarchy 选中 IceLab，在 Inspector 里改）：视野、出手范围、挂着范围、后仰、挂墙时身体在镜头后多远、镜头离冰面多远、挥镐时长、后摆距离、左右手间隔、镐头离冰面的最小距离、负重、无限体力、消耗倍数。屏幕面板只显示数值。重生 / 回满体力加快捷键 F5–F8（不依赖鼠标）。
+  - 挂墙低头穿模：去掉"镜头跟着脖子"，改成和站着时一样身体在镜头后面（挂墙默认 0.25 m），肩膀按身体实际位置算（`BodyOffset`）。
+  - 举着等的时候镐离冰面远一点（握点往后拉、柄往后仰，镐头离冰面不到 HeadClearance 就整只往外推）；准星打到的地方放落点示意（绿 = 冰且够得着，红 = 够不着或插不住）；后摆拉大（往后上方 WindupBack，挥镐 0.32 s，前一半后摆、后一半加速砸下去）；两次挥镐至少隔 AltDelay（0.18 s），提前按的排队。
+  - 编译检查通过（新输入系统桩补了 F5–F8），三语 `--check` 通过。**没在 Unity 里验证**。
+
+### 交接给下一个对话（2026-12-02 会话结束）
+
+- **分支**：会话分支 `claude/pensive-thompson-ejgutv`，开发分支 `claude/clever-mendel-pzrqic` 每次都快进到同一个提交（用户的本地 Codex 按 `Docs/CodexSync.md` 同步开发分支）。
+- **这次会话做完的**：坑的 P0（`PitShape` + Dual Contouring、岩块、冰、圈梁、冰柱，坑深 256 m、毒气按比例 120 / 239 m）；地面厚雪（`SnowField` / `SnowView`）；骨骼蒙皮身体（`make_skinned_body.py` → `recycler_skinned.fbx`，31 骨，手指可卷；`SkinnedBody` 步态 + IK + 握镐）；攀冰实验场景 IceLab（`Sim/IceClimb.cs` 简化规则 + `Game/IceLab.cs`）。
+- **IceLab 现在等用户在 Unity 里试**（上一条那批改动）。用户关心的手感问题按优先级：
+  1. 面板点不动的真正原因没查清（现在绕开了：参数放 Inspector、快捷键）。如果 Inspector 也有问题再查（可能是 PSX 渲染特性 / Game 窗口焦点）。
+  2. 挂墙低头是否还穿模、弓背是否看得出来（`LeanMax`、`WallBackOffset` 在 Inspector 里调）。
+  3. 镐举着等的时候是否还穿冰；落点示意是否清楚；后摆和挥镐节奏（`SwingTime`、`WindupBack`、`AltDelay`）。
+  4. 手臂长度：出手范围调到 1.1 m 以上时，手臂够不着，镐和拳头会脱开。用户定了想要的范围以后，要真的把手臂加长（模型或骨骼缩放）。
+  5. 冰爪脚尖踢冰、挂着时的身体姿势（第三人称看像坐着），还要再调。
+- **已知问题（先不改）**：`Docs/PitDesign.md` 10.1（雪地背面、双层冰、冰柱在外层冰里面 —— 都和半透明冰 + 冰里的空腔有关）。
+- **之后的路线**（用户同意的顺序）：攀冰手感定下来 → 脚手架程序生成（用户的示意图 `Docs/Reference/scaffold_concept_user.webp`，`PitDesign.md` 5.1：又多又乱、横跨坑的长梁 / 斜撑 / 栈桥，宽一点；按攀爬能力保证有路、留缺口）→ 脚手架拆和搭 → 绳索 + 锚点站 → 入口和房间（程序化 + 半手工，四面八方）。
+- **环境**：新容器要 `apt-get install -y dotnet-sdk-8.0`；Blender 用 python3.11 的 venv `pip install bpy`（5.0.1），脚本名别叫 `inspect.py`（会盖掉标准库，bpy 崩）；Poly Haven 用 dl.polyhaven.org（cdn 被挡）。坑的预览：`dotnet run -c Release --project Tools/PitPreview -- pit.obj [--snow snow.obj]` + `render_pit.py`（`PIT_FOG=0`、`PIT_EXTRA=snow.obj`）。

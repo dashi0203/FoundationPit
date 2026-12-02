@@ -67,6 +67,8 @@ namespace FoundationPit.Game
         public static bool RotateUp => K != null && K[Key.R].wasReleasedThisFrame;
         public static bool WalkToggleDown => Down(Key.P);
         public static bool AltHeld => Held(Key.LeftAlt) || Held(Key.RightAlt);
+        /// <summary>F5–F8（实验场景的快捷键）。</summary>
+        public static bool FKeyDown(int n) => n switch { 5 => Down(Key.F5), 6 => Down(Key.F6), 7 => Down(Key.F7), 8 => Down(Key.F8), _ => false };
 #else
         static bool Held(KeyCode key) => Input.GetKey(key);
         static bool Down(KeyCode key) => Input.GetKeyDown(key);
@@ -113,6 +115,7 @@ namespace FoundationPit.Game
         public static bool RotateUp => Input.GetKeyUp(KeyCode.R);
         public static bool WalkToggleDown => Down(KeyCode.P);
         public static bool AltHeld => Held(KeyCode.LeftAlt) || Held(KeyCode.RightAlt);
+        public static bool FKeyDown(int n) => n switch { 5 => Down(KeyCode.F5), 6 => Down(KeyCode.F6), 7 => Down(KeyCode.F7), 8 => Down(KeyCode.F8), _ => false };
 #endif
     }
 }
