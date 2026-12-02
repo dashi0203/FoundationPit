@@ -24,6 +24,8 @@ namespace FoundationPit.Game
         /// <summary>正在拖控制台的控件：视角和走路冻结，鼠标的移动交给控件。</summary>
         public bool LookLocked;
         public float SpeedFactor = 1f;     // 搬东西时 < 1
+        /// <summary>挂在墙上（攀冰）：位置由外面直接给（SetSuspendedPosition），不走路、不蹲、没有重力，只转头。</summary>
+        public bool Suspended { get; private set; }
         public float walkSpeed = 1.7f;
         public float runSpeed = 3.0f;
 
@@ -133,9 +135,42 @@ namespace FoundationPit.Game
             focusYaw = focusPitch = 0f;
         }
 
+        /// <summary>进入 / 离开"挂着"。离开时从当前高度开始算坠落。</summary>
+        public void SetSuspended(bool on)
+        {
+            if (on == Suspended) return;
+            Suspended = on;
+            cc.enabled = !on;
+            vy = 0f;
+            fallStartY = transform.position.y;
+        }
+
+        public void SetSuspendedPosition(Vector3 p)
+        {
+            transform.position = p;
+            fallStartY = p.y;
+        }
+
+        /// <summary>离开墙的一瞬间给一个速度（跳起插镐落空、脱手）。</summary>
+        public void Launch(float verticalSpeed) => vy = verticalSpeed;
+
         public void Tick(float dt)
         {
             LastFallDistance = 0f;
+            if (Suspended)
+            {
+                if (ControlEnabled && !focusing && !LookLocked)
+                {
+                    var look = GameInput.LookDegrees;
+                    yaw += look.x;
+                    pitch = Mathf.Clamp(pitch - look.y, -85f, 85f);
+                }
+                eye = Mathf.MoveTowards(eye, StandEye, dt * 3.5f);
+                Cam.transform.position = transform.position + Vector3.up * eye;
+                Cam.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+                Cam.fieldOfView = NormalFov;
+                return;
+            }
             // 1. 跟着平台走
             if (Ride != null)
             {

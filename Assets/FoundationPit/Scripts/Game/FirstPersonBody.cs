@@ -63,6 +63,11 @@ namespace FoundationPit.Game
             public bool HasPalm;              // 指定手心朝向（世界方向）；不指定 = 手心朝大腿
             public Vector3 PalmLeft, PalmRight;
             public float Grip;                // 目标是手掌中心（不是腕）：腕停在"肩 → 目标"连线上往回这么远
+            // 攀爬用（只有 SkinnedBody 认）：脚踩在哪（脚踝的世界位置）、身体朝哪（不跟着镜头）
+            public bool HasFeet;
+            public Vector3 FootLeft, FootRight;
+            public bool HasFacing;
+            public Vector3 Facing;
         }
 
         public FirstPersonBody(Transform parent)

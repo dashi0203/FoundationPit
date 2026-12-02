@@ -63,6 +63,9 @@ namespace FoundationPit.Game
             Valid = true;
         }
 
+        /// <summary>手骨（攀爬时把冰镐挂在手上）。</summary>
+        public Transform HandBone(bool left) => Valid ? b[left ? "Hand_L" : "Hand_R"] : null;
+
         /// <summary>控制台特写时只画手臂 —— 蒙皮身体没有切口，不用藏（保留接口）。</summary>
         public void ShowTorso(bool show) { }
 
@@ -98,7 +101,8 @@ namespace FoundationPit.Game
         {
             if (!Valid) return;
             ignore = player.transform;
-            var fwd = player.Facing;
+            var fwd = hands.HasFacing ? Vector3.ProjectOnPlane(hands.Facing, Vector3.up).normalized : player.Facing;
+            if (fwd.sqrMagnitude < 1e-6f) fwd = player.Facing;
             float yaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             var basePos = player.transform.position;
             Root.SetPositionAndRotation(basePos - fwd * backOffset, Quaternion.Euler(0f, yaw, 0f));
@@ -121,8 +125,18 @@ namespace FoundationPit.Game
             var hipsRest = restPos["Hips"];
             float drop = crouch * 0.5f + bob;
             // 脚的目标（先按站直算），够不着就降骨盆
-            var footL = FootTarget("L", +1f, 0f, cycleLen, moveLocal, out var nL);
-            var footR = FootTarget("R", -1f, 0.5f, cycleLen, moveLocal, out var nR);
+            Vector3 footL, footR, nL, nR;
+            if (hands.HasFeet)
+            {
+                // 攀爬：脚踩在给的点上（冰爪前齿踢进冰里），不走步态
+                footL = hands.FootLeft; footR = hands.FootRight; nL = nR = Vector3.up;
+                walkAmount = 0f;
+            }
+            else
+            {
+                footL = FootTarget("L", +1f, 0f, cycleLen, moveLocal, out nL);
+                footR = FootTarget("R", -1f, 0.5f, cycleLen, moveLocal, out nR);
+            }
             float legL = Len("Thigh_L", "Shin_L") + Len("Shin_L", "Foot_L");
             float need = 0f;
             foreach (var (side, ft) in new[] { ("L", footL), ("R", footR) })
@@ -131,7 +145,7 @@ namespace FoundationPit.Game
                 float d = Vector3.Distance(hip, ft);
                 if (d > legL * 0.985f) need = Mathf.Max(need, (hip.y - ft.y) - Mathf.Sqrt(Mathf.Max(0f, legL * legL * 0.97f - Sq(Horizontal(hip - ft)))));
             }
-            hipDrop = Mathf.MoveTowards(hipDrop, Mathf.Clamp(need, 0f, 0.6f), dt * 2.5f);
+            hipDrop = Mathf.MoveTowards(hipDrop, hands.HasFeet ? 0f : Mathf.Clamp(need, 0f, 0.6f), dt * 2.5f);
             drop += hipDrop;
             b["Hips"].SetPositionAndRotation(Root.TransformPoint(hipsRest + Vector3.down * drop), rot * Quaternion.Euler(4f * walkAmount, 0f, 0f) * restRot["Hips"]);
             // 上身：前倾分到 Spine、Chest

@@ -61,6 +61,46 @@ The gas sinks at night and rises by day.	Ночью газ опускается,
 Ration station (coupons) is east of the pit.	Пункт выдачи (талоны) — к востоку от котлована.
 The buyer's truck comes every third day (cash).	Скупщик приезжает каждый третий день (наличные).
 Console: aim at a control and hold LMB to drag it. Power on, set the red clip, push the lever down.	Пульт: наведитесь на орган управления и тяните с зажатой ЛКМ. Включите питание, поставьте красный зажим, толкните рукоять вниз.
+recycler_skinned.fbx is missing: no body.	Нет recycler_skinned.fbx: тела не будет.
+IceLab: digging the ice wall…	Ледовый полигон: строим ледяную стену…
+Ready. Face the ice and swing with LMB / RMB.	Готово. Встаньте лицом ко льду и бейте ЛКМ / ПКМ.
+Hard brittle ice — 2–3 swings	Твёрдый хрупкий лёд — 2–3 удара
+Good ice — one swing	Хороший лёд — один удар
+Rotten ice — sticks, then slides out	Гнилой лёд — держит, потом выскальзывает
+Rock — the axe bounces off	Скала — ледоруб отскакивает
+Snow — no hold	Снег — не держит
+(out of reach)	(не достать)
+That's the only axe holding you.	Только этот ледоруб вас и держит.
+Too tired to swing.	Нет сил на замах.
+Fell {0} m — fine.	Падение {0} м — цел.
+Fell {0} m — hurt (would limp, drop what's in hand).	Падение {0} м — травма (хромота, выронили груз).
+Fell {0} m — in the game: wake up at home, cargo lost.	Падение {0} м — в игре: очнётесь дома, груз потерян.
+Need both axes in, and the stamina, to lunge.	Для рывка нужны оба ледоруба во льду и силы.
+Let go.	Отпустили.
+Climbed over.	Выбрались наверх.
+The axe ripped out of the rotten ice!	Ледоруб вырвался из гнилого льда!
+No strength left — you let go.	Силы кончились — руки разжались.
+Missed the lunge.	Рывок не удался.
+Stamina {0} / {1}	Силы {0} / {1}
+crampons in	кошки держат
+LMB / RMB: swing left / right axe at the ice	ЛКМ / ПКМ: удар левым / правым ледорубом
+LMB / RMB: re-swing an axe (the other one must hold) · Space: lunge · C: let go · W: climb over the top	ЛКМ / ПКМ: перебить ледоруб (второй должен держать) · Пробел: рывок · C: отпустить · W: выбраться наверх
+Now! LMB / RMB to stick an axe	Сейчас! ЛКМ / ПКМ — вбить ледоруб
+Falling — LMB / RMB to try to catch the ice	Падаете — ЛКМ / ПКМ, чтобы зацепиться
+IceLab — Tab: free the mouse	Ледовый полигон — Tab: освободить мышь
+Time {0}:00 · 0 °C line at {1} m	Время {0}:00 · нулевая изотерма на {1} м
+Carried weight {0} kg	Груз за спиной {0} кг
+Infinite stamina	Бесконечные силы
+Stamina drain × {0}	Расход сил × {0}
+on foot	пешком
+hanging	на стене
+lunging	рывок
+falling	падение
+Depth {0} m · {1}	Глубина {0} м · {1}
+Rim	Край
+Deck 30 m	Помост 30 м
+Deck 52 m	Помост 52 м
+Refill stamina	Восстановить силы
 Main power switch	Рубильник питания
 Master lever	Командоаппарат
 Fine wheel	Маховик точной подачи
@@ -213,5 +253,3 @@ front-left (1)	передний левый (1)
 front-right (2)	передний правый (2)
 rear-right (3)	задний правый (3)
 rear-left (4)	задний левый (4)
-# 代码里已经不用的（保留备查）
-#Solid rails (old, for comparison)	Сплошное ограждение (старое, для сравнения)

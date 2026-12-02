@@ -46,7 +46,8 @@ namespace FoundationPit.Game
 
         // ---------------- 体素 ----------------
 
-        public void StartVoxels()
+        /// <param name="only">只建这些区块（IceLab 只要坑的一段）；null = 全部。</param>
+        public void StartVoxels(System.Func<int, int, int, bool> only = null)
         {
             voxelMats = new Material[VoxelMesh.MaterialCount];
             voxelMats[(int)VoxelMat.Rock] = Mats.Textured("tex_granite", new Color(0.45f, 0.46f, 0.48f));
@@ -63,7 +64,7 @@ namespace FoundationPit.Game
             for (int cx = 0; cx < PitVoxels.ChunkCountX; cx++)
                 for (int cy = 0; cy < PitVoxels.ChunkCountY; cy++)
                     for (int cz = 0; cz < PitVoxels.ChunkCountZ; cz++)
-                        if (voxels.ChunkNeeded(cx, cy, cz)) list.Add((cx, cy, cz));
+                        if (voxels.ChunkNeeded(cx, cy, cz) && (only == null || only(cx, cy, cz))) list.Add((cx, cy, cz));
             total = list.Count;
             Task.Run(() =>
             {

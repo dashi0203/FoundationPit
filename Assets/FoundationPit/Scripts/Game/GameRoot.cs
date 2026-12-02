@@ -52,6 +52,12 @@ namespace FoundationPit.Game
                 if (FindLab() == null) new GameObject("HoistLab").AddComponent<LabRoot>();
                 return;
             }
+            // 场景名叫 IceLab：攀冰实验场景（坑东边大冰瀑那一段 + 两块落脚的台子）
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "IceLab")
+            {
+                new GameObject("IceLab").AddComponent<IceLab>();
+                return;
+            }
             var go = new GameObject("FoundationPit");
             go.AddComponent<GameRoot>();
         }

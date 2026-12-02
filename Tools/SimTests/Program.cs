@@ -375,6 +375,49 @@ static class Program
             Check(SnowField.WalkFactor(0.05f) > 0.97f && SnowField.WalkFactor(0.6f) < 0.55f && SnowField.WalkFactor(0.6f) > 0.45f, "雪齐膝（0.6 m）走路慢一半，踩实的沟里不慢");
         }
 
+        Console.WriteLine("== 攀冰");
+        {
+            float zNight = Climber.ZeroLineDepth(4f), zDay = Climber.ZeroLineDepth(16f);
+            Check(Math.Abs(zNight - 60f) < 0.01f && Math.Abs(zDay - 30f) < 0.01f, "0 °C 线：凌晨 4 点 60 m，下午 4 点 30 m");
+            Check(Climber.Classify(VoxelMat.Ice, 10f, 45f) == IceKind.Brittle && Climber.Classify(VoxelMat.Ice, 30f, 45f) == IceKind.Good
+                  && Climber.Classify(VoxelMat.Ice, 43f, 45f) == IceKind.Rotten && Climber.Classify(VoxelMat.Rock, 30f, 45f) == IceKind.Rock,
+                "冰的状态：上面硬脆、中间好冰、0 °C 线附近腐冰；岩石弹开");
+            var c = new Climber();
+            var p0 = new V3(0, 0, 0); var n0 = new V3(0, 0, -1);
+            Check(c.Strike(0, p0, n0, IceKind.Good) == StrikeResult.Planted, "好冰：一下就插住");
+            int hits = 0; StrikeResult r;
+            do { r = c.Strike(1, new V3(0.5f, 0, 0), n0, IceKind.Brittle); hits++; } while (r == StrikeResult.Chipped && hits < 6);
+            Check(r == StrikeResult.Planted && hits >= 2 && hits <= 3, "硬脆冰：要打 2–3 下才稳", $"{hits} 下");
+            Check(c.Strike(1, new V3(0.5f, 0, 0), n0, IceKind.Rock) == StrikeResult.Bounced && !c.Axes[1].Planted, "岩石：弹开，插不住");
+            // 体力：两镐 + 脚踩住掉得慢，一只镐快；背得越重体力条越短、掉得越快
+            var a = new Climber(); a.Strike(0, p0, n0, IceKind.Good); a.Strike(1, p0, n0, IceKind.Good); a.FeetSet = true;
+            float s0 = a.Stamina; for (int i = 0; i < 100; i++) a.Step(0.1f, true, false);
+            float twoAxes = s0 - a.Stamina;
+            var b1 = new Climber(); b1.Strike(0, p0, n0, IceKind.Good); b1.FeetSet = true;
+            float s1 = b1.Stamina; for (int i = 0; i < 100; i++) b1.Step(0.1f, true, false);
+            float oneAxe = s1 - b1.Stamina;
+            Check(oneAxe > twoAxes * 3f, "体力：只挂一只镐比两只 + 脚踩住掉得快得多", $"10 s：两只 {twoAxes:F0}，一只 {oneAxe:F0}");
+            var heavy = new Climber { CarriedKg = 30f };
+            Check(heavy.StaminaMax < 70f && heavy.StaminaMax > 60f, "背 30 kg：体力条短了三成多（PEAK 式）", $"{heavy.StaminaMax:F0}");
+            // 腐冰：挂着慢慢滑出，背得重滑得快
+            var rot = new Climber(); rot.Strike(0, p0, n0, IceKind.Rotten); rot.Strike(1, p0, n0, IceKind.Good);
+            float tRip = 0f; while (rot.Axes[0].Planted && tRip < 60f) { rot.Step(0.05f, true, false); tRip += 0.05f; }
+            var rotH = new Climber { CarriedKg = 30f }; rotH.Strike(0, p0, n0, IceKind.Rotten); rotH.Strike(1, p0, n0, IceKind.Good);
+            float tRipH = 0f; while (rotH.Axes[0].Planted && tRipH < 60f) { rotH.Step(0.05f, true, false); tRipH += 0.05f; }
+            Check(tRip > 2.5f && tRip < 8f && tRipH < tRip * 0.7f, "腐冰：几秒就滑出来，背得重滑得更快", $"空手 {tRip:F1} s，背 30 kg {tRipH:F1} s");
+            // 体力耗尽：两只都脱手
+            var ex = new Climber(); ex.Strike(0, p0, n0, IceKind.Good); ex.Stamina = 0.5f;
+            var ev = Climber.Event.None; for (int i = 0; i < 20 && ev == Climber.Event.None; i++) ev = ex.Step(0.1f, true, false);
+            Check(ev == Climber.Event.Exhausted && ex.PlantedCount == 0, "体力掉光：两只镐都脱手");
+            var lunge = new Climber(); lunge.Strike(0, p0, n0, IceKind.Good);
+            bool one = lunge.TryLunge();
+            lunge.Strike(1, p0, n0, IceKind.Good); lunge.Strike(0, p0, n0, IceKind.Good);
+            float before = lunge.Stamina;
+            Check(!one && lunge.TryLunge() && lunge.PlantedCount == 0 && before - lunge.Stamina >= Climber.LungeCost - 0.01f, "跳起插镐：要两只镐都插着，跳的时候拔出来，花一大截体力");
+            var rest = new Climber { Stamina = 10f }; for (int i = 0; i < 30; i++) rest.Step(0.1f, false, true);
+            Check(rest.Stamina > 60f, "站在台子上体力回得快", $"3 s 回到 {rest.Stamina:F0}");
+        }
+
         Console.WriteLine("== 背包和翻译表");
         InventoryTests.Run((ok, name, detail) => Check(ok, name, detail));
         Console.WriteLine("== 风和横向晃动");
