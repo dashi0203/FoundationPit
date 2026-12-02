@@ -75,6 +75,10 @@ namespace FoundationPit.Game
             // 手先按前臂自然的方向，再用最小的转动让柄对上"握点 → 镐头"、绕柄转到镐尖朝向 —— 手腕和柄的角度由 IK 决定，不是固定的。
             public bool HasAxe;
             public Vector3 AxeHeadLeft, AxeHeadRight, AxePickLeft, AxePickRight;
+            // 整个身体的根（脚底、朝向）直接给（只有 SkinnedBody 认）：攀冰时躯干平行于冰面，可以前倾 / 后仰（反斜坡）
+            public bool HasRootPose;
+            public Vector3 RootPos;
+            public Quaternion RootRot;
         }
 
         public FirstPersonBody(Transform parent)

@@ -213,7 +213,8 @@ namespace FoundationPit.Game
             if (fwd.sqrMagnitude < 1e-6f) fwd = player.Facing;
             float yaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             var basePos = player.transform.position;
-            Root.SetPositionAndRotation(basePos - fwd * backOffset, Quaternion.Euler(0f, yaw, 0f));
+            if (hands.HasRootPose) Root.SetPositionAndRotation(hands.RootPos, hands.RootRot);   // 攀冰：躯干平行于冰面（可前倾 / 后仰）
+            else Root.SetPositionAndRotation(basePos - fwd * backOffset, Quaternion.Euler(0f, yaw, 0f));
             var rot = Root.rotation;
 
             // ---- 步态 ----

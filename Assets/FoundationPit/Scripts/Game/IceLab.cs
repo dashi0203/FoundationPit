@@ -14,6 +14,9 @@ namespace FoundationPit.Game
     ///   WASD：在插着的镐够得着的范围里移动身体和镜头（上下左右，贴着冰面）；两只都插着时一按 WASD，先插的那只自动拔出来。
     ///   松开 W 身体慢慢往下坠到手臂吊直。空格：跳起插镐（两只都插着时），空中按左键插住。C：松手。镐打在顶上的平面时按 W 翻上去。
     ///   掉下去的前 0.6 秒按左键能自救插镐。Tab：放出鼠标操作面板。
+    /// 攀爬胶囊（2026-12-02 用户提的）：挂墙时身体（躯干 + 头）套一个胶囊，胶囊始终不进冰（推出来），平时轻轻吸在冰面上；
+    /// 身体沿高度 / 左右往冰面打 8 条射线拟合一个平面，躯干转到和这个平面平行 —— 反斜坡（冰往外悬）时整个人后仰，
+    /// 正斜坡时前倾。镜头在胶囊中线前面一点，所以镜头离冰面 ≈ 胶囊半径 − WallBackOffset（不会再贴着冰）。
     /// </summary>
     public sealed class IceLab : MonoBehaviour
     {
@@ -26,17 +29,29 @@ namespace FoundationPit.Game
         [Range(0.8f, 2.2f)] public float Reach = 1.4f;             // 出手范围：准星离肩多远还能砍（手臂 + 镐实际约 1.1 m）
         [Range(0.3f, 1.2f)] public float ArmLen = 0.6f;            // 挂着时肩离握点最远（手臂长，镐柄另算）
         [Range(0f, 45f)] public float LeanMax = 22f;               // 往下看时上身最多往后让多少度（弓背）
-        [Range(0f, 0.5f)] public float WallBackOffset = 0.25f;     // 挂墙时身体在镜头后面多远（和站着时的 0.2 m 一样的道理：低头不穿模）
-        [Range(0.15f, 0.6f)] public float ChestGap = 0.3f;         // 镜头（身体中线）离冰面多远
         [Range(0.15f, 0.6f)] public float SwingTime = 0.32f;       // 挥一下多久（前一半往后摆）
         [Range(0.1f, 0.8f)] public float WindupBack = 0.45f;       // 往后摆多远
         [Range(0f, 0.5f)] public float AltDelay = 0.18f;           // 两次挥镐之间至少隔多久（左右手交替）
         [Range(0.1f, 0.6f)] public float HeadClearance = 0.3f;     // 举着等的时候镐头至少离冰面多远
+        [Header("Climb capsule (keeps the body off the ice, torso parallel to it)")]
+        [Range(0.3f, 0.9f)] public float CapsuleRadius = 0.55f;    // 胶囊半径 = 身体中线离冰面最近多远
+        [Range(0f, 0.4f)] public float WallBackOffset = 0.12f;     // 镜头在身体中线前面多远（镜头离冰面 ≈ 半径 − 这个；身体在镜头后面，低头不穿模）
+        [Range(0f, 70f)] public float MaxOverhang = 45f;           // 反斜坡最多后仰多少度
+        [Range(0f, 60f)] public float MaxSlab = 35f;               // 正斜坡最多前倾多少度
+        [Range(0.5f, 12f)] public float TiltRate = 4f;             // 躯干转到和冰面平行有多快
+        [Range(0f, 15f)] public float WallPull = 5f;               // 胶囊吸向冰面有多快（0 = 只靠手臂拉）
+        public bool ShowCapsule;                                   // 画出胶囊（调试用）
         [Header("Stamina")]
         [Range(0f, 40f)] public float CarriedKg = 0f;
         public bool InfiniteStamina;
         [Range(0.25f, 2f)] public float DrainScale = 1f;
         const float ShoulderUp = 1.42f, ShoulderSide = 0.2f;
+        // 胶囊沿身体轴（从脚底量）：下端在骨盆、上端在头顶附近；镜头在 EyeUp
+        const float CapsuleBottom = 0.8f, CapsuleTop = 1.7f, EyeUp = 1.62f, CapsuleSkin = 0.03f, FitCenter = 1.2f;
+        static readonly float[] FitS = { 0.3f, 0.9f, 1.5f, 2.1f };
+        CapsuleCollider capsule;
+        Transform capsuleVis;
+        readonly Collider[] overlapBuf = new Collider[32];
         float lastSwingStart = -9f, pendingSwing = -9f;
         Transform aimMarker;
         Material markGood, markBad;
@@ -54,7 +69,9 @@ namespace FoundationPit.Game
         readonly IceKind[] swingKind = new IceKind[2];
         readonly Vector3[] handNow = new Vector3[2];
         readonly Transform[] axeVis = new Transform[2];
-        Vector3 wallN = Vector3.left;
+        Vector3 wallN = Vector3.left;          // 冰面法线（三维，指向人；倾斜限制在 MaxOverhang / MaxSlab 以内）
+        Vector3 bodyUp = Vector3.up;           // 挂墙时身体的"上"：世界上方投到冰面上（躯干平行于冰面）
+        Vector3 climbPos;                      // 挂墙时身体的根（脚底，在身体轴上）
         Vector3 lungeVel;
         float lungeT, fallT;
         Vector3 footL, footR;
@@ -112,6 +129,18 @@ namespace FoundationPit.Game
             if (!body.Valid) Log(Loc.T("recycler_skinned.fbx is missing: no body."));
             iceChipMat = Mats.Transparent(new Color(0.85f, 0.92f, 1f, 0.8f), Mats.Texture("tex_ice_wall"));
             for (int h = 0; h < 2; h++) axeVis[h] = MakeAxe(h == 0 ? "AxeL" : "AxeR");
+            // 攀爬胶囊：只拿来做几何查询（ComputePenetration），设成触发器 —— 不挡东西，射线（忽略触发器）也打不到它
+            capsule = new GameObject("ClimbCapsule").AddComponent<CapsuleCollider>();
+            capsule.transform.SetParent(transform, false);
+            capsule.isTrigger = true;
+            capsule.direction = 1;
+            var vis = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Destroy(vis.GetComponent<Collider>());
+            vis.name = "ClimbCapsuleVis";
+            vis.transform.SetParent(transform, false);
+            vis.GetComponent<Renderer>().sharedMaterial = Mats.Transparent(new Color(0.3f, 0.85f, 1f, 0.22f));
+            capsuleVis = vis.transform;
+            capsuleVis.gameObject.SetActive(false);
             Log(Loc.T("IceLab: digging the ice wall…"));
         }
 
@@ -229,6 +258,7 @@ namespace FoundationPit.Game
             }
             UpdateBody(dt);
             UpdateAxes();
+            UpdateCapsuleVis();
             for (int i = chips.Count - 1; i >= 0; i--)
                 if (Time.time - chips[i].t > 5f) { Destroy(chips[i].go); chips.RemoveAt(i); }
         }
@@ -241,12 +271,14 @@ namespace FoundationPit.Game
         }
 
         bool OnWall => mode == Mode.Hang || mode == Mode.Lunge;
+        /// <summary>身体朝哪：挂墙时朝冰面（三维，反斜坡时往上斜），走路时跟镜头的水平方向。</summary>
         Vector3 Facing => OnWall ? -wallN : player.Facing;
-        Vector3 Right => Vector3.Cross(Vector3.up, Facing).normalized;
-        /// <summary>身体在镜头后面多远（站着 0.2 m、挂墙 WallBackOffset），肩膀按身体实际的位置算。</summary>
-        Vector3 BodyOffset => -Facing * (OnWall ? WallBackOffset : 0.2f);
-        Vector3 ShoulderOffset(int h) => Vector3.up * ShoulderUp + Right * (h == 0 ? -ShoulderSide : ShoulderSide) + BodyOffset;
-        Vector3 Shoulder(int h) => player.transform.position + ShoulderOffset(h);
+        Vector3 BodyUp => OnWall ? bodyUp : Vector3.up;
+        /// <summary>身体的根（脚底）：挂墙时是 climbPos，走路时在镜头后面 0.2 m（低头不穿模）。肩膀按这个算。</summary>
+        Vector3 BodyPos => OnWall ? climbPos : player.transform.position - player.Facing * 0.2f;
+        Vector3 Right => Vector3.Cross(BodyUp, Facing).normalized;
+        Vector3 ShoulderOffset(int h) => BodyUp * ShoulderUp + Right * (h == 0 ? -ShoulderSide : ShoulderSide);
+        Vector3 Shoulder(int h) => BodyPos + ShoulderOffset(h);
         Vector3 AxePoint(int h) { var a = climber.Axes[h]; return new Vector3(a.Point.X, a.Point.Y, a.Point.Z); }
         Vector3 AxeNormal(int h) { var a = climber.Axes[h]; return new Vector3(a.Normal.X, a.Normal.Y, a.Normal.Z); }
 
@@ -257,12 +289,14 @@ namespace FoundationPit.Game
             float bd = float.MaxValue;
             foreach (var hit in hits)
             {
-                if (hit.collider.transform.IsChildOf(player.transform) || (body.Valid && hit.collider.transform.IsChildOf(body.Root))) continue;
-                if (hit.collider.name == "Chip") continue;
+                if (Ignored(hit.collider)) continue;
                 if (hit.distance < bd) { bd = hit.distance; best = hit; }
             }
             return bd < float.MaxValue;
         }
+
+        bool Ignored(Collider c) =>
+            c == capsule || c.isTrigger || c.name == "Chip" || c.transform.IsChildOf(player.transform) || (body.Valid && c.transform.IsChildOf(body.Root));
 
         IceKind KindAt(Vector3 point, Vector3 normal)
         {
@@ -281,7 +315,7 @@ namespace FoundationPit.Game
             int f = climber.FreeHand;
             if (f >= 0) return f;
             if (!aimHit) return 1;
-            return Vector3.Dot(aimPoint - player.transform.position, Right) >= 0f ? 1 : 0;
+            return Vector3.Dot(aimPoint - BodyPos, Right) >= 0f ? 1 : 0;
         }
 
         void UpdateAim()
@@ -375,19 +409,162 @@ namespace FoundationPit.Game
 
         void EnterHang(Vector3 n)
         {
+            // 先按水平的墙面挂上去（身体在镜头后 0.2 m，和走路时一样），之后胶囊拟合冰面慢慢转平行
             var hn = Vector3.ProjectOnPlane(n, Vector3.up);
             wallN = hn.sqrMagnitude > 0.01f ? hn.normalized : -player.Facing;
+            bodyUp = Vector3.up;
+            climbPos = player.transform.position - player.Facing * 0.2f;
             player.SetSuspended(true);
             mode = Mode.Hang;
+            climbPos = Depenetrate(climbPos);
+            SyncRig();
         }
 
         void StartFall(float vy)
         {
             climber.ReleaseAll();
+            // 人物控制器是竖着的：正斜坡上镜头正下方可能已经在冰里了，先往外挪到空的地方
+            var p = player.transform.position;
+            var away = Vector3.ProjectOnPlane(wallN, Vector3.up);
+            away = away.sqrMagnitude > 1e-4f ? away.normalized : -player.Facing;
+            for (int i = 0; i < 12 && RigBlocked(p); i++) p += away * 0.1f;
+            player.SetSuspendedPosition(p);
             player.SetSuspended(false);
             player.Launch(vy);
             mode = Mode.Fall;
             fallT = 0f;
+        }
+
+        bool RigBlocked(Vector3 p)
+        {
+            int n = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * 0.28f, p + Vector3.up * (PlayerRig.StandHeight - 0.28f), 0.26f, overlapBuf, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++) if (!Ignored(overlapBuf[i])) return true;
+            return false;
+        }
+
+        // ---------------- 攀爬胶囊 ----------------
+
+        void CapsuleEnds(Vector3 pos, Vector3 up, out Vector3 a, out Vector3 b)
+        {
+            a = pos + up * CapsuleBottom;
+            b = pos + up * CapsuleTop;
+        }
+
+        /// <summary>把胶囊从冰 / 岩石里推出来（每轮只用推得最多的那一个碰撞体，区块边上两块网格不会推两遍）。</summary>
+        Vector3 Depenetrate(Vector3 pos)
+        {
+            capsule.radius = CapsuleRadius;
+            capsule.height = CapsuleTop - CapsuleBottom + 2f * CapsuleRadius;
+            capsule.center = Vector3.zero;
+            var rot = Quaternion.FromToRotation(Vector3.up, bodyUp);
+            for (int it = 0; it < 4; it++)
+            {
+                CapsuleEnds(pos, bodyUp, out var a, out var b);
+                int n = Physics.OverlapCapsuleNonAlloc(a, b, CapsuleRadius, overlapBuf, ~0, QueryTriggerInteraction.Ignore);
+                var push = Vector3.zero;
+                float best = 0f;
+                var mid = (a + b) * 0.5f;
+                for (int i = 0; i < n; i++)
+                {
+                    var c = overlapBuf[i];
+                    if (Ignored(c)) continue;
+                    if (Physics.ComputePenetration(capsule, mid, rot, c, c.transform.position, c.transform.rotation, out var dir, out float dist) && dist > best)
+                    {
+                        best = dist;
+                        push = dir * dist;
+                    }
+                }
+                if (best < 1e-4f) break;
+                pos += push;
+            }
+            return pos;
+        }
+
+        /// <summary>胶囊轻轻吸向冰面（沿 −法线扫过去，停在差 CapsuleSkin 的地方）。手臂拉不到的时候（比如反斜坡下面）也贴着冰。</summary>
+        Vector3 Attract(Vector3 pos, float dt)
+        {
+            if (WallPull <= 0f) return pos;
+            CapsuleEnds(pos, bodyUp, out var a, out var b);
+            var hits = Physics.CapsuleCastAll(a, b, CapsuleRadius, -wallN, 1f, ~0, QueryTriggerInteraction.Ignore);
+            float bd = float.MaxValue;
+            foreach (var hit in hits)
+                if (hit.distance > 0f && !Ignored(hit.collider) && hit.distance < bd) bd = hit.distance;
+            if (bd == float.MaxValue || bd <= CapsuleSkin) return pos;
+            return pos - wallN * (bd - CapsuleSkin) * (1f - Mathf.Exp(-dt * WallPull));
+        }
+
+        /// <summary>
+        /// 冰面拟合：沿身体轴 4 个高度（脚、骨盆、胸、头顶上面）× 左右各一条射线打到冰面，
+        /// 最小二乘拟合 d = a + b·s + c·r（s 沿身体往上，r 往右，d 沿法线），得到冰面的法线。
+        /// b、c 加一点岭回归（往 0 拉 = 保持现在的朝向），只打到一行 / 一列也不会算飞。
+        /// </summary>
+        bool FitWall(Vector3 pos, out Vector3 n)
+        {
+            n = wallN;
+            var up = bodyUp;
+            var r = Right;
+            const double ridge = 0.05;
+            double c0 = 0, cs = 0, cr = 0, css = ridge, crr = ridge, csr = 0, sd = 0, ssd = 0, srd = 0;
+            int cnt = 0;
+            foreach (float s in FitS)
+                foreach (float rr in new[] { -0.3f, 0.3f })
+                {
+                    var o = pos + up * s + r * rr + wallN * 0.1f;
+                    if (!Raycast(o, -wallN, CapsuleRadius + 1.3f, out var hit)) continue;
+                    double d = Vector3.Dot(hit.point - pos, wallN);
+                    cnt++; c0 += 1; cs += s; cr += rr; css += s * s; crr += rr * rr; csr += s * rr; sd += d; ssd += s * d; srd += rr * d;
+                }
+            if (cnt < 2) return false;
+            // 解 3×3 正规方程（克拉默法则）
+            double Det(double a1, double a2, double a3, double b1, double b2, double b3, double d1, double d2, double d3) =>
+                a1 * (b2 * d3 - b3 * d2) - a2 * (b1 * d3 - b3 * d1) + a3 * (b1 * d2 - b2 * d1);
+            double D = Det(c0, cs, cr, cs, css, csr, cr, csr, crr);
+            if (System.Math.Abs(D) < 1e-9) return false;
+            double B = Det(c0, sd, cr, cs, ssd, csr, cr, srd, crr) / D;
+            double C = Det(c0, cs, sd, cs, css, ssd, cr, csr, srd) / D;
+            n = (r * (float)-C + up * (float)-B + wallN).normalized;
+            return true;
+        }
+
+        /// <summary>法线的倾斜限制在 [−MaxOverhang, MaxSlab]（正 = 法线朝上 = 正斜坡）。</summary>
+        Vector3 ClampTilt(Vector3 n)
+        {
+            var hz = new Vector3(n.x, 0f, n.z);
+            if (hz.sqrMagnitude < 1e-4f) hz = new Vector3(wallN.x, 0f, wallN.z);
+            if (hz.sqrMagnitude < 1e-4f) hz = -player.Facing;
+            hz.Normalize();
+            float ang = Mathf.Asin(Mathf.Clamp(n.normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+            ang = Mathf.Clamp(ang, -MaxOverhang, MaxSlab) * Mathf.Deg2Rad;
+            return (hz * Mathf.Cos(ang) + Vector3.up * Mathf.Sin(ang)).normalized;
+        }
+
+        /// <summary>躯干慢慢转到和拟合出来的冰面平行（绕身体中间转，头和脚都不会猛地甩）。</summary>
+        Vector3 Orient(Vector3 pos, float dt)
+        {
+            if (!FitWall(pos, out var n)) return pos;
+            var center = pos + bodyUp * FitCenter;
+            wallN = ClampTilt(Vector3.Slerp(wallN, ClampTilt(n), 1f - Mathf.Exp(-dt * TiltRate)));
+            var up = Vector3.ProjectOnPlane(Vector3.up, wallN);
+            bodyUp = up.sqrMagnitude > 1e-4f ? up.normalized : bodyUp;
+            return center - bodyUp * FitCenter;
+        }
+
+        /// <summary>人物（镜头）跟着身体：镜头在身体轴 EyeUp 高、往冰面那边 WallBackOffset。</summary>
+        void SyncRig()
+        {
+            var eye = climbPos + bodyUp * EyeUp - wallN * WallBackOffset;
+            player.SetSuspendedPosition(eye - Vector3.up * PlayerRig.StandEye);
+        }
+
+        void UpdateCapsuleVis()
+        {
+            bool show = ShowCapsule && OnWall;
+            capsuleVis.gameObject.SetActive(show);
+            if (!show) return;
+            CapsuleEnds(climbPos, bodyUp, out var a, out var b);
+            capsuleVis.SetPositionAndRotation((a + b) * 0.5f, Quaternion.FromToRotation(Vector3.up, bodyUp));
+            // 内置胶囊：高 2、半径 0.5
+            capsuleVis.localScale = new Vector3(CapsuleRadius * 2f, (CapsuleTop - CapsuleBottom + 2f * CapsuleRadius) * 0.5f, CapsuleRadius * 2f);
         }
 
         void Landed(float dist)
@@ -403,18 +580,13 @@ namespace FoundationPit.Game
 
         void StepHang(float dt)
         {
-            // 墙面法线（水平）：插着的镐的平均，没有的话从胸口往墙里打一条
-            var nsum = Vector3.zero;
-            for (int h = 0; h < 2; h++) if (climber.Axes[h].Planted) nsum += Vector3.ProjectOnPlane(AxeNormal(h), Vector3.up);
-            if (nsum.sqrMagnitude > 0.01f) wallN = Vector3.Slerp(wallN, nsum.normalized, 1f - Mathf.Exp(-dt * 6f));
-
             var move = player.ControlEnabled ? GameInput.Move : Vector2.zero;
             bool moving = move.sqrMagnitude > 0.04f;
             if (player.ControlEnabled)
             {
                 if (GameInput.JumpDown)
                 {
-                    if (climber.TryLunge()) { mode = Mode.Lunge; lungeT = 0f; lungeVel = Vector3.up * 3.3f - wallN * 0.2f; audio.Play("slide", player.transform.position, 0.3f, 1.4f); return; }
+                    if (climber.TryLunge()) { mode = Mode.Lunge; lungeT = 0f; lungeVel = bodyUp * 3.3f - wallN * 0.2f; audio.Play("slide", player.transform.position, 0.3f, 1.4f); return; }
                     Log(Loc.T("Need both axes in to lunge."));
                 }
                 if (GameInput.Crouch) { StartFall(0f); Log(Loc.T("Let go.")); return; }
@@ -423,10 +595,11 @@ namespace FoundationPit.Game
                 {
                     if (climber.Axes[h].Planted && climber.Axes[h].Normal.Y > 0.5f && move.y > 0.5f)
                     {
-                        var top = AxePoint(h) + Vector3.up * 0.05f - wallN * 0.5f;
+                        var flatIn = Vector3.ProjectOnPlane(-wallN, Vector3.up).normalized;
+                        var top = AxePoint(h) + Vector3.up * 0.05f + flatIn * 0.5f;
                         climber.ReleaseAll();
                         player.SetSuspended(false);
-                        player.Teleport(top, Mathf.Atan2(-wallN.x, -wallN.z) * Mathf.Rad2Deg);
+                        player.Teleport(top, Mathf.Atan2(flatIn.x, flatIn.z) * Mathf.Rad2Deg);
                         mode = Mode.Walk;
                         Log(Loc.T("Climbed over."));
                         return;
@@ -440,53 +613,55 @@ namespace FoundationPit.Game
                     audio.Play("slide", AxePoint(old), 0.25f, 1.5f);
                 }
             }
-            // 身体：WASD 贴着冰面上下左右挪；不按 W 时慢慢往下坠到手臂吊直
-            var root = player.transform.position;
-            var vel = (Right * move.x + Vector3.up * move.y) * 0.9f;
-            if (move.y < 0.2f) vel += Vector3.down * 0.5f;
+            // 身体：WASD 贴着冰面（沿身体的上 / 右）挪；不按 W 时慢慢往下坠到手臂吊直
+            var root = climbPos;
+            var vel = (Right * move.x + bodyUp * move.y) * 0.9f;
+            if (move.y < 0.2f) vel -= bodyUp * 0.5f;
             root += vel * dt;
-            // 约束：每只插着的镐，同侧的肩到握点不超过手臂长；肩不能高过握点（最多拉到握点齐肩）
+            // 躯干转到和冰面平行（胶囊沿身体打射线拟合冰面），再吸向冰面
+            root = Orient(root, dt);
+            root = Attract(root, dt);
+            // 约束：每只插着的镐，同侧的肩到镐头不超过手臂 + 镐柄；肩最高拉到镐头下面 0.4 m（沿身体的上）。
+            // 每轮最后把胶囊推出冰面 —— 胶囊说了算，人永远不进冰
             for (int it = 0; it < 3; it++)
+            {
                 for (int h = 0; h < 2; h++)
                 {
                     if (!climber.Axes[h].Planted) continue;
                     var head = AxePoint(h);
                     var sh = root + ShoulderOffset(h);
-                    // 肩最高到镐头下面 0.4 m（拉到握点齐肩），离镐头最远 = 手臂 + 镐柄
-                    if (sh.y > head.y - 0.4f) { root.y -= sh.y - (head.y - 0.4f); sh = root + ShoulderOffset(h); }
+                    float above = Vector3.Dot(sh - head, bodyUp) + 0.4f;
+                    if (above > 0f) { root -= bodyUp * above; sh = root + ShoulderOffset(h); }
                     var v = sh - head;
                     if (v.magnitude > ArmLen + AxeLen) root += head + v.normalized * (ArmLen + AxeLen) - sh;
                 }
-            // 贴着冰面：胸口离冰面 ChestGap
-            if (Raycast(root + Vector3.up * 1.3f + wallN * 1f, -wallN, 3f, out var wall))
-            {
-                float gap = Vector3.Dot(root + Vector3.up * 1.3f - wall.point, wallN);
-                root += wallN * (ChestGap - gap) * Mathf.Clamp01(dt * 6f);
-                if (climber.PlantedCount == 0) wallN = Vector3.ProjectOnPlane(wall.normal, Vector3.up).normalized;
+                root = Depenetrate(root);
             }
-            player.SetSuspendedPosition(root);
+            climbPos = root;
+            SyncRig();
             footL = Foot(root, -1f);
             footR = Foot(root, +1f);
             if (climber.Step(dt, true, false) == Climber.Event.Exhausted) Log(Loc.T("No strength left — you let go."));
             if (climber.PlantedCount == 0 && swingT[0] < 0f && swingT[1] < 0f) StartFall(0f);
         }
 
-        /// <summary>冰爪：从脚的位置往墙里打射线，踩在冰面上（画面用）。</summary>
+        /// <summary>冰爪：从身体轴上脚的高度往冰面打射线，踩在冰面上（画面用）。身体离冰面远了，膝盖朝冰面弯。</summary>
         Vector3 Foot(Vector3 root, float side)
         {
-            var origin = root + Vector3.up * 0.25f + Right * (0.13f * side) + wallN * 0.7f;
-            if (Raycast(origin, -wallN, 1.4f, out var hit)) return hit.point + wallN * 0.12f + Vector3.up * 0.06f;
-            return root + Vector3.up * 0.1f + Right * (0.13f * side) + wallN * 0.1f;   // 脚踩空了，悬着
+            var origin = root + bodyUp * 0.35f + Right * (0.13f * side) + wallN * 0.1f;
+            if (Raycast(origin, -wallN, CapsuleRadius + 0.6f, out var hit)) return hit.point + wallN * 0.12f + bodyUp * 0.06f;
+            return root + bodyUp * 0.1f + Right * (0.13f * side) - wallN * 0.1f;   // 脚踩空了，悬着
         }
 
         void StepLunge(float dt)
         {
             lungeT += dt;
             lungeVel += Vector3.down * 9.81f * dt;
-            var p = player.transform.position + lungeVel * dt;
-            player.SetSuspendedPosition(p);
-            footL = p + Vector3.up * 0.1f - Right * 0.13f + wallN * 0.15f;
-            footR = p + Vector3.up * 0.1f + Right * 0.13f + wallN * 0.15f;
+            var p = Depenetrate(climbPos + lungeVel * dt);
+            climbPos = p;
+            SyncRig();
+            footL = p + bodyUp * 0.1f - Right * 0.13f - wallN * 0.15f;
+            footR = p + bodyUp * 0.1f + Right * 0.13f - wallN * 0.15f;
             if (lungeT > 0.85f && climber.PlantedCount == 0) { StartFall(lungeVel.y); Log(Loc.T("Missed the lunge.")); }
         }
 
@@ -528,8 +703,8 @@ namespace FoundationPit.Game
                 // 举着镐，跟着准星：握点在头边上往准星那边伸一点，柄朝上略往后仰，镐尖指着准星
                 // 握点在头边上、往后拉一点，柄往后仰 —— 镐头离冰面至少 HeadClearance，不会还没砸就穿进冰里
                 var toward = aimHit ? (aimPoint - sh) : player.Cam.transform.forward;
-                g = sh + Vector3.up * 0.15f - face * 0.18f + Vector3.ProjectOnPlane(toward, Vector3.up).normalized * 0.06f + Right * (h == 0 ? -0.08f : 0.08f);
-                u = (Vector3.up * 0.75f - face * 0.6f).normalized;
+                g = sh + BodyUp * 0.15f - face * 0.18f + Vector3.ProjectOnPlane(toward, BodyUp).normalized * 0.06f + Right * (h == 0 ? -0.08f : 0.08f);
+                u = (BodyUp * 0.75f - face * 0.6f).normalized;
                 var head = g + u * AxeLen;
                 if (Raycast(head - face * 0.3f, face, 1.2f, out var wh))
                 {
@@ -541,8 +716,8 @@ namespace FoundationPit.Game
             }
             if (OnWall)
             {
-                g = sh + Vector3.up * 0.1f - face * 0.08f + Right * (h == 0 ? -0.12f : 0.12f);
-                u = Vector3.up;
+                g = sh + BodyUp * 0.1f - face * 0.08f + Right * (h == 0 ? -0.12f : 0.12f);
+                u = BodyUp;
                 f = face;
                 return;
             }
@@ -564,12 +739,12 @@ namespace FoundationPit.Game
                 {
                     // 挥：从挥之前的样子 → 举到头后上方（镐头朝后）→ 砸到插点上
                     var sh = Shoulder(h);
-                    var wg = sh + Vector3.up * (0.25f + WindupBack * 0.5f) - Facing * WindupBack;   // 往后上方摆得远，行程长
-                    var wu = (-Facing * 0.9f + Vector3.up * 0.3f).normalized;
-                    var wf = Vector3.up;
+                    var wg = sh + BodyUp * (0.25f + WindupBack * 0.5f) - Facing * WindupBack;   // 往后上方摆得远，行程长
+                    var wu = (-Facing * 0.9f + BodyUp * 0.3f).normalized;
+                    var wf = BodyUp;
                     Vector3 hg, hu, hf;
                     if (swingHit[h]) PlantedFrame(h, swingPoint[h], swingNormal[h], out hg, out hu, out hf);
-                    else { hg = swingPoint[h] - Vector3.up * 0.4f; hu = Vector3.up; hf = Facing; }
+                    else { hg = swingPoint[h] - BodyUp * 0.4f; hu = BodyUp; hf = Facing; }
                     float t = swingT[h];
                     if (t < 0.5f) { float q = Smooth(t / 0.5f); g = Vector3.Lerp(sG[h], wg, q); u = Vector3.Slerp(sU[h], wu, q); f = Vector3.Slerp(sF[h], wf, q); }
                     else { float q = Smooth((t - 0.5f) / 0.5f); q *= q; g = Vector3.Lerp(wg, hg, q); u = Vector3.Slerp(wu, hu, q); f = Vector3.Slerp(wf, hf, q); }
@@ -593,6 +768,9 @@ namespace FoundationPit.Game
             {
                 hands.HasFacing = true;
                 hands.Facing = Facing;
+                hands.HasRootPose = true;                          // 躯干平行于冰面（反斜坡后仰、正斜坡前倾）
+                hands.RootPos = climbPos;
+                hands.RootRot = Quaternion.LookRotation(Facing, bodyUp);
                 hands.HasFeet = true;
                 hands.FootLeft = footL;
                 hands.FootRight = footR;
@@ -600,8 +778,8 @@ namespace FoundationPit.Game
                 float lookDown = Mathf.Clamp01((-player.Cam.transform.forward.y - 0.15f) / 0.6f);
                 lean = -(8f + LeanMax * lookDown);
             }
-            // 挂墙时身体也在镜头后面 WallBackOffset（和站着时一样），低头不会看进自己身体里
-            body.Update(dt, player, OnWall ? WallBackOffset : 0.2f, player.CrouchAmount, lean, hands);
+            // 挂墙时身体的根直接给（climbPos，镜头在它前面 WallBackOffset）；走路时身体在镜头后 0.2 m
+            body.Update(dt, player, 0.2f, player.CrouchAmount, lean, hands);
         }
 
         static float Smooth(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }

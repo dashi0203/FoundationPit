@@ -453,3 +453,17 @@
 - **已知问题（先不改）**：`Docs/PitDesign.md` 10.1（雪地背面、双层冰、冰柱在外层冰里面 —— 都和半透明冰 + 冰里的空腔有关）。
 - **之后的路线**（用户同意的顺序）：攀冰手感定下来 → 脚手架程序生成（用户的示意图 `Docs/Reference/scaffold_concept_user.webp`，`PitDesign.md` 5.1：又多又乱、横跨坑的长梁 / 斜撑 / 栈桥，宽一点；按攀爬能力保证有路、留缺口）→ 脚手架拆和搭 → 绳索 + 锚点站 → 入口和房间（程序化 + 半手工，四面八方）。
 - **环境**：新容器要 `apt-get install -y dotnet-sdk-8.0`；Blender 用 python3.11 的 venv `pip install bpy`（5.0.1），脚本名别叫 `inspect.py`（会盖掉标准库，bpy 崩）；Poly Haven 用 dl.polyhaven.org（cdn 被挡）。坑的预览：`dotnet run -c Release --project Tools/PitPreview -- pit.obj [--snow snow.obj]` + `render_pit.py`（`PIT_FOG=0`、`PIT_EXTRA=snow.obj`）。
+
+## 2026-12-02（续）：攀爬胶囊 —— 远离冰壁、躯干平行于冰面
+
+- 会话分支 `claude/vigilant-cerf-518ncp`，开工时已经和开发分支 `claude/clever-mendel-pzrqic` 同一个提交（b82315f），不用快进。
+- 用户："主角应该有一个胶囊始终让主角远离冰壁，并且这个胶囊也会帮助角色的躯干平行于冰壁，这样往上爬到一些反斜坡的时候也能正常；现在的视角也距离冰壁太近了。"
+- `Game/IceLab.cs`：
+  - 挂墙时身体有自己的根 `climbPos` 和"上" `bodyUp`（世界上方投到冰面上），`wallN` 改成三维（以前只取水平）。镜头 = 身体轴 1.62 m 高、往冰面那边 `WallBackOffset`（默认 0.12 m），人物控制器跟着镜头摆（`SyncRig`）。
+  - 胶囊（`CapsuleRadius` 默认 0.55 m，沿身体轴 0.8–1.7 m）：`Depenetrate` 用 `Physics.ComputePenetration`（一个触发器 CapsuleCollider 只做几何查询）每轮推出推得最多的那个碰撞体；`Attract` 沿 −法线 CapsuleCast 轻轻吸上去（`WallPull`）。每帧顺序：WASD → 转平行 → 吸附 → 3 轮（手臂约束 → 推出），胶囊说了算。
+  - `FitWall`：沿身体轴 4 个高度（0.3 / 0.9 / 1.5 / 2.1 m，最后一个在头顶上面，提前看到反斜坡）× 左右 ±0.3 m 打 8 条射线，最小二乘拟合 d = a + b·s + c·r（b、c 加一点岭回归，只打到一行也不会算飞），`Orient` 绕身体中间慢慢转（`TiltRate`），倾斜限制 `MaxOverhang` 45° / `MaxSlab` 35°。
+  - 肩膀、举镐、挥镐、冰爪都改成按身体坐标（`BodyUp` / `Right` / `Facing`）算；冰爪从身体轴脚的高度往冰面打射线，膝盖朝冰面弯。翻上去、掉下去用水平方向；掉下去前先把竖着的人物控制器挪到空的地方（正斜坡上镜头正下方可能在冰里）。
+  - Inspector 新加：`CapsuleRadius`、`MaxOverhang`、`MaxSlab`、`TiltRate`、`WallPull`、`ShowCapsule`（画出半透明胶囊）；`WallBackOffset` 的意思改成"镜头在身体中线前面多远"；删了 `ChestGap`。
+- `SkinnedBody`：`HandTargets` 加 `HasRootPose / RootPos / RootRot`，给了就整个身体按这个摆（可前倾 / 后仰），不再只有偏航。
+- 编译检查通过（新旧输入）。**没在 Unity 里验证**：`ComputePenetration` 对触发器胶囊 + 体素 MeshCollider 的结果、反斜坡下后仰的样子和镜头、胶囊吸附会不会和手臂约束打架抖动、腿够不够得着冰面（胶囊大了以后）。
+
