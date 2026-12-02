@@ -20,8 +20,14 @@ namespace FoundationPit.Game
         enum Mode { Loading, Walk, Hang, Lunge, Fall }
 
         const float X0 = 10f, X1 = 50f, Z0 = -18f, Z1 = 18f, YMin = -76f;
-        const float SwingTime = 0.24f, Reach = 1.15f;
-        const float ArmLen = 0.62f, ShoulderUp = 1.42f, ShoulderSide = 0.2f, ChestGap = 0.45f;
+        const float SwingTime = 0.24f;
+        // 面板上能调（2026-12-02 用户要的调试接口）
+        float Reach = 1.4f;          // 出手范围：准星离肩多远还能砍
+        float ArmLen = 0.6f;         // 挂着时肩离握点最远（手臂长，镐柄另算）
+        float fov = 85f;             // 视野
+        float leanMax = 22f;         // 往下看时上身最多往后让多少度（弓背）
+        float camForward = 0.12f;    // 挂墙时镜头在脖子前面多远
+        const float ShoulderUp = 1.42f, ShoulderSide = 0.2f, ChestGap = 0.45f;
 
         WorldBuilder world;
         AudioBank audio;
@@ -215,8 +221,6 @@ namespace FoundationPit.Game
         Vector3 Shoulder(int h) => player.transform.position + ShoulderOffset(h);
         Vector3 AxePoint(int h) { var a = climber.Axes[h]; return new Vector3(a.Point.X, a.Point.Y, a.Point.Z); }
         Vector3 AxeNormal(int h) { var a = climber.Axes[h]; return new Vector3(a.Normal.X, a.Normal.Y, a.Normal.Z); }
-        /// <summary>握在镐柄上的手（镐头往下 0.3 m、离冰面 0.12 m）。</summary>
-        static Vector3 GripFor(Vector3 point, Vector3 normal) => point - Vector3.up * 0.3f + normal * 0.12f;
 
         bool Raycast(Vector3 from, Vector3 dir, float range, out RaycastHit best)
         {
@@ -258,8 +262,7 @@ namespace FoundationPit.Game
             aimHit = Raycast(cam.position, cam.forward, 2.6f, out var hit);
             if (aimHit) { aimPoint = hit.point; aimNormal = hit.normal; aimKind = KindAt(hit.point, hit.normal); }
             aimHand = NextHand();
-            aimInReach = aimHit && Vector3.Distance(GripFor(aimPoint, aimNormal), Shoulder(aimHand)) < ArmLen + 0.12f
-                         || aimHit && Vector3.Distance(aimPoint, Shoulder(aimHand)) < Reach;
+            aimInReach = aimHit && Vector3.Distance(aimPoint, Shoulder(aimHand)) < Reach;
         }
 
         // ---------------- 挥镐 ----------------
@@ -282,6 +285,7 @@ namespace FoundationPit.Game
             }
             else swingPoint[h] = player.Cam.transform.position + player.Cam.transform.forward * 0.9f;
             swingStart[h] = handNow[h];
+            sG[h] = fG[h]; sU[h] = fU[h]; sF[h] = fF[h];
             swingT[h] = 0f;
         }
 
@@ -399,11 +403,12 @@ namespace FoundationPit.Game
                 for (int h = 0; h < 2; h++)
                 {
                     if (!climber.Axes[h].Planted) continue;
-                    var grip = GripFor(AxePoint(h), AxeNormal(h));
+                    var head = AxePoint(h);
                     var sh = root + ShoulderOffset(h);
-                    if (sh.y > grip.y - 0.05f) { root.y -= sh.y - (grip.y - 0.05f); sh = root + ShoulderOffset(h); }
-                    var v = sh - grip;
-                    if (v.magnitude > ArmLen) root += grip + v.normalized * ArmLen - sh;
+                    // 肩最高到镐头下面 0.4 m（拉到握点齐肩），离镐头最远 = 手臂 + 镐柄
+                    if (sh.y > head.y - 0.4f) { root.y -= sh.y - (head.y - 0.4f); sh = root + ShoulderOffset(h); }
+                    var v = sh - head;
+                    if (v.magnitude > ArmLen + AxeLen) root += head + v.normalized * (ArmLen + AxeLen) - sh;
                 }
             // 贴着冰面：胸口离冰面 ChestGap
             if (Raycast(root + Vector3.up * 1.3f + wallN * 1f, -wallN, 3f, out var wall))
@@ -439,39 +444,97 @@ namespace FoundationPit.Game
         }
 
         // ---------------- 身体、镐 ----------------
+        // 每只镐用三样东西描述：握点 G、柄的方向 U（握点 → 镐头）、镐尖大致朝哪 F。交给 SkinnedBody：手先顺着前臂，
+        // 再最小地转到柄对上 U、镐尖对上 F（手腕和柄的角度由 IK 决定，不是固定 90°）。插着的镐：镐头在冰里，柄指向肩膀那边。
+
+        readonly Vector3[] fG = new Vector3[2], fU = { Vector3.up, Vector3.up }, fF = { Vector3.forward, Vector3.forward };
+        readonly Vector3[] sG = new Vector3[2], sU = new Vector3[2], sF = new Vector3[2];   // 挥之前
+        bool frameInit;
+        const float AxeLen = 0.5f;   // 握点到镐头
+
+        static Quaternion AxeRot(Vector3 up, Vector3 pick)
+        {
+            var f = Vector3.ProjectOnPlane(pick, up);
+            if (f.sqrMagnitude < 1e-5f) f = Vector3.ProjectOnPlane(Vector3.forward, up);
+            return Quaternion.LookRotation(f.normalized, up.normalized);
+        }
+
+        /// <summary>插在 head 的镐：柄从镐头指向肩膀那边（手吊在镐下面，顺着拉的方向）。</summary>
+        void PlantedFrame(int h, Vector3 head, Vector3 n, out Vector3 g, out Vector3 u, out Vector3 f)
+        {
+            var toShoulder = Shoulder(h) + Vector3.up * 0.1f - head;
+            var dir = toShoulder.sqrMagnitude > 1e-4f ? toShoulder.normalized : (Vector3.down + n * 0.4f).normalized;
+            dir = Vector3.Slerp(dir, (Vector3.down + n * 0.4f).normalized, 0.25f);
+            g = head + dir * AxeLen;
+            u = -dir;
+            f = -n;
+        }
+
+        void RestFrame(int h, out Vector3 g, out Vector3 u, out Vector3 f)
+        {
+            var sh = Shoulder(h);
+            var face = Facing;
+            if (climber.Axes[h].Planted) { PlantedFrame(h, AxePoint(h), AxeNormal(h), out g, out u, out f); return; }
+            bool aiming = h == aimHand && (OnWall || (aimHit && aimInReach));
+            if (aiming)
+            {
+                // 举着镐，跟着准星：握点在头边上往准星那边伸一点，柄朝上略往后仰，镐尖指着准星
+                var toward = aimHit ? (aimPoint - sh) : player.Cam.transform.forward;
+                g = sh + Vector3.up * 0.18f - face * 0.05f + Vector3.ProjectOnPlane(toward, Vector3.up).normalized * 0.12f + Right * (h == 0 ? -0.05f : 0.05f);
+                u = (Vector3.up * 0.85f - face * 0.3f).normalized;
+                f = aimHit ? aimPoint - (g + u * AxeLen) : player.Cam.transform.forward;
+                return;
+            }
+            if (OnWall)
+            {
+                g = sh + Vector3.up * 0.1f - face * 0.08f + Right * (h == 0 ? -0.12f : 0.12f);
+                u = Vector3.up;
+                f = face;
+                return;
+            }
+            // 走路：镐握在身侧，柄朝前上，镐尖朝前
+            g = sh + Vector3.down * 0.5f + face * 0.12f + Right * (h == 0 ? -0.04f : 0.04f);
+            u = (Vector3.up + face * 0.6f).normalized;
+            f = face;
+        }
 
         void UpdateBody(float dt)
         {
-            if (!body.Valid) return;
-            var hands = new FirstPersonBody.HandTargets { Weight = 1f, HasPalm = true, PalmLeft = -Facing, PalmRight = -Facing, Grip = 0.04f };
+            if (!body.Valid || !body.HasGrip) return;
+            var hands = new FirstPersonBody.HandTargets { Weight = 1f, HasAxe = true, HasLeft = true, HasRight = true };
+            float k = 1f - Mathf.Exp(-dt * 16f);
             for (int h = 0; h < 2; h++)
             {
-                Vector3 grip;
-                bool has = true;
-                var sh = Shoulder(h);
+                RestFrame(h, out var g, out var u, out var f);
                 if (swingT[h] >= 0f)
                 {
-                    // 挥：先举到头后上方，再砸到点上
-                    var windup = sh + Vector3.up * 0.5f - Facing * 0.25f;
-                    var hitGrip = swingHit[h] ? GripFor(swingPoint[h], swingNormal[h]) : swingPoint[h] - Vector3.up * 0.3f;
+                    // 挥：从挥之前的样子 → 举到头后上方（镐头朝后）→ 砸到插点上
+                    var sh = Shoulder(h);
+                    var wg = sh + Vector3.up * 0.4f - Facing * 0.22f;
+                    var wu = (-Facing * 0.8f + Vector3.up * 0.6f).normalized;
+                    var wf = Vector3.up;
+                    Vector3 hg, hu, hf;
+                    if (swingHit[h]) PlantedFrame(h, swingPoint[h], swingNormal[h], out hg, out hu, out hf);
+                    else { hg = swingPoint[h] - Vector3.up * 0.4f; hu = Vector3.up; hf = Facing; }
                     float t = swingT[h];
-                    grip = t < 0.45f ? Vector3.Lerp(swingStart[h], windup, Smooth(t / 0.45f)) : Vector3.Lerp(windup, hitGrip, Smooth((t - 0.45f) / 0.55f));
+                    if (t < 0.45f) { float q = Smooth(t / 0.45f); g = Vector3.Lerp(sG[h], wg, q); u = Vector3.Slerp(sU[h], wu, q); f = Vector3.Slerp(sF[h], wf, q); }
+                    else { float q = Smooth((t - 0.45f) / 0.55f); g = Vector3.Lerp(wg, hg, q); u = Vector3.Slerp(wu, hu, q); f = Vector3.Slerp(wf, hf, q); }
+                    fG[h] = g; fU[h] = u.normalized; fF[h] = f;
                 }
-                else if (climber.Axes[h].Planted) grip = GripFor(AxePoint(h), AxeNormal(h));
-                else if (h == aimHand && (OnWall || (aimHit && aimInReach)))
+                else if (!frameInit) { fG[h] = g; fU[h] = u.normalized; fF[h] = f; }
+                else
                 {
-                    // 空着的那只手：举着镐，跟着准星（往要砍的地方伸一半，镐尖指着它）
-                    var ready = sh + Vector3.up * 0.25f - Facing * 0.05f;
-                    var target = aimHit ? GripFor(aimPoint, aimNormal) : sh + player.Cam.transform.forward * 0.5f;
-                    grip = Vector3.Lerp(ready, target, 0.45f);
-                    var off = grip - sh;
-                    if (off.magnitude > ArmLen) grip = sh + off.normalized * ArmLen;
+                    fG[h] = Vector3.Lerp(fG[h], g, k);
+                    fU[h] = Vector3.Slerp(fU[h], u.normalized, k).normalized;
+                    fF[h] = Vector3.Slerp(fF[h], f, k);
                 }
-                else if (OnWall) grip = sh + Vector3.up * 0.15f - Facing * 0.1f + Right * (h == 0 ? -0.1f : 0.1f);
-                else { has = false; grip = sh + Vector3.down * 0.55f; }
-                handNow[h] = Vector3.Lerp(handNow[h], grip, 1f - Mathf.Exp(-dt * 18f));
-                if (h == 0) { hands.HasLeft = has; hands.Left = handNow[h]; } else { hands.HasRight = has; hands.Right = handNow[h]; }
+                handNow[h] = fG[h];
+                var head = fG[h] + fU[h] * AxeLen;
+                if (h == 0) { hands.Left = fG[h]; hands.AxeHeadLeft = head; hands.AxePickLeft = fF[h]; }
+                else { hands.Right = fG[h]; hands.AxeHeadRight = head; hands.AxePickRight = fF[h]; }
             }
+            frameInit = true;
+            float lean = 0f;
             if (OnWall)
             {
                 hands.HasFacing = true;
@@ -479,48 +542,36 @@ namespace FoundationPit.Game
                 hands.HasFeet = true;
                 hands.FootLeft = footL;
                 hands.FootRight = footR;
+                // 弓背：往下看得越多，上身越往后让（离开冰面），才看得到脚下
+                float lookDown = Mathf.Clamp01((-player.Cam.transform.forward.y - 0.15f) / 0.6f);
+                lean = -(8f + leanMax * lookDown);
             }
-            body.Update(dt, player, OnWall ? 0f : 0.2f, player.CrouchAmount, 0f, hands);
+            body.Update(dt, player, OnWall ? 0f : 0.2f, player.CrouchAmount, lean, hands);
+            // 挂墙时镜头跟着脖子走（放在脖子前上方），不然低头会看进自己身体里
+            if (OnWall) player.Cam.transform.position = body.EyePoint(Facing, camForward);
         }
 
         static float Smooth(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
 
+        /// <summary>镐的画面：插着的镐头在冰里、柄指向实际的拳头；没插的画在拳头里（按手骨现在的位置）。</summary>
         void UpdateAxes()
         {
             for (int h = 0; h < 2; h++)
             {
-                var axe = axeVis[h];
-                var hand = body.Valid ? body.HandBone(h == 0) : null;
-                var handPos = hand != null ? hand.position : handNow[h];
+                Vector3 p; Quaternion r;
+                bool grip = body.Valid && body.HasGrip;
                 if (climber.Axes[h].Planted && swingT[h] < 0f)
                 {
                     var head = AxePoint(h);
-                    var up = (head - handPos).normalized;
-                    var fwd = Vector3.ProjectOnPlane(-AxeNormal(h), up);
-                    if (fwd.sqrMagnitude < 1e-4f) fwd = Facing;
-                    axe.SetPositionAndRotation(head - up * 0.5f, Quaternion.LookRotation(fwd.normalized, up));
-                    continue;
+                    Vector3 fist = fG[h];
+                    if (grip) body.GripPose(h == 0, out fist, out _);
+                    var u = (head - fist).sqrMagnitude > 1e-4f ? (head - fist).normalized : Vector3.up;
+                    r = AxeRot(u, -AxeNormal(h));
+                    p = head - u * AxeLen;
                 }
-                Vector3 upv, fwdv;
-                bool aiming = h == aimHand && aimHit && (OnWall || aimInReach) && swingT[h] < 0f;
-                if (aiming)
-                {
-                    // 镐尖指着准星：柄从手往上，镐尖朝准星点
-                    upv = (Vector3.up * 0.8f + (handPos - Shoulder(h)).normalized * 0.4f).normalized;
-                    fwdv = Vector3.ProjectOnPlane(aimPoint - handPos, upv);
-                }
-                else if (swingT[h] >= 0f || OnWall)
-                {
-                    upv = (handPos - Shoulder(h)).normalized;
-                    fwdv = Vector3.ProjectOnPlane(Facing, upv);
-                }
-                else
-                {
-                    upv = Vector3.down;   // 走路时镐垂在手里，镐尖朝前
-                    fwdv = player.Facing;
-                }
-                if (fwdv.sqrMagnitude < 1e-4f) fwdv = Facing;
-                axe.SetPositionAndRotation(handPos, Quaternion.LookRotation(fwdv.normalized, upv));
+                else if (grip) body.GripPose(h == 0, out p, out r);
+                else { p = fG[h]; r = AxeRot(fU[h], fF[h]); }
+                axeVis[h].SetPositionAndRotation(p, r);
             }
         }
 
@@ -598,14 +649,25 @@ namespace FoundationPit.Game
             };
             GUI.Label(new Rect(0, H - 44, W, 24), hint, small);
             // 面板（深色底；Tab 或按住 Alt 放出鼠标才能点）
-            DrawRect(new Rect(6, 6, 372, 470), new Color(0.07f, 0.08f, 0.09f, 0.88f));
-            GUILayout.BeginArea(new Rect(14, 12, 356, 460));
+            DrawRect(new Rect(6, 6, 372, 700), new Color(0.07f, 0.08f, 0.09f, 0.88f));
+            GUILayout.BeginArea(new Rect(14, 12, 356, 690));
             GUILayout.Label(Loc.T("IceLab — Tab or hold Alt: free the mouse"));
             GUILayout.Label(Loc.F("Carried weight {0} kg", climber.CarriedKg.ToString("F0")));
             climber.CarriedKg = Mathf.Round(GUILayout.HorizontalSlider(climber.CarriedKg, 0f, 40f));
             climber.InfiniteStamina = GUILayout.Toggle(climber.InfiniteStamina, Loc.T("Infinite stamina"));
             GUILayout.Label(Loc.F("Stamina drain × {0}", climber.DrainScale.ToString("F2")));
             climber.DrainScale = GUILayout.HorizontalSlider(climber.DrainScale, 0.25f, 2f);
+            GUILayout.Label(Loc.F("Field of view {0}°", fov.ToString("F0")));
+            fov = GUILayout.HorizontalSlider(fov, 60f, 110f);
+            player.BaseFov = fov;
+            GUILayout.Label(Loc.F("Swing reach {0} m (arm + axe is about 1.1 m)", Reach.ToString("F2")));
+            Reach = GUILayout.HorizontalSlider(Reach, 0.8f, 2.2f);
+            GUILayout.Label(Loc.F("Hang range: shoulder to grip {0} m", ArmLen.ToString("F2")));
+            ArmLen = GUILayout.HorizontalSlider(ArmLen, 0.3f, 1.2f);
+            GUILayout.Label(Loc.F("Lean back when looking down {0}°", leanMax.ToString("F0")));
+            leanMax = GUILayout.HorizontalSlider(leanMax, 0f, 45f);
+            GUILayout.Label(Loc.F("Camera in front of the neck {0} m", camForward.ToString("F2")));
+            camForward = GUILayout.HorizontalSlider(camForward, 0f, 0.4f);
             string ms = mode switch { Mode.Walk => Loc.T("on foot"), Mode.Hang => Loc.T("hanging"), Mode.Lunge => Loc.T("lunging"), _ => Loc.T("falling") };
             GUILayout.Label(Loc.F("Depth {0} m · {1}", (-player.transform.position.y).ToString("F1"), ms));
             GUILayout.BeginHorizontal();

@@ -68,6 +68,24 @@ for side in ('L', 'R'):
     bisect_near(J['hip' + side] + Vector((0, 0, -0.05)), Vector((0, 0, 1)), 0.18)
     sh = J['shoulder' + side]
     bisect_near(sh, (J['elbow' + side] - sh).normalized(), 0.14)
+
+# ---- 1b. 手指（2026-12-02：用户说别换模型，加环切，让手指卷起来握镐）----
+#   原模型的手是摊开的解剖姿势（掌心朝前，手长约 0.19 m）。在指根（腕外 0.085 m）和指中（0.14 m）各切一圈，
+#   后面加 Fingers1 / Fingers2 / Thumb 骨，Unity 里卷手指。握点在掌心前面、手指卷起来围住的地方。
+GRIP, HANDF = {}, {}
+for side, s_ in (('L', 1), ('R', -1)):
+    wr, el = J['wrist' + side], J['elbow' + side]
+    d = (wr - el).normalized()
+    pn = Vector((0, -1, 0))
+    pn = (pn - d * pn.dot(d)).normalized()           # 掌心朝前
+    a = d.cross(pn).normalized()
+    if a.x * s_ < 0:
+        a = -a                                        # 拇指那边（A 字姿势里朝外上）
+    for t in (0.085, 0.14):
+        bisect_near(wr + d * t, d, 0.12)
+    HANDF[side] = (d, pn, a)
+    GRIP[side] = (wr + d * 0.075 + pn * 0.03, a)
+
 bm.to_mesh(me)
 bm.free()
 me.update()
@@ -109,6 +127,17 @@ for side in ('L', 'R'):
     bone('Shin' + S, J['knee' + side], J['ankle' + side], 'Thigh' + S, FWD)
     bone('Foot' + S, J['ankle' + side], J['ball' + side], 'Shin' + S, Vector((0, 0, 1)))
     bone('Toe' + S, J['ball' + side], J['toe' + side], 'Foot' + S, Vector((0, 0, 1)))
+    # 手指：Fingers1（指根 → 指中）、Fingers2（指中 → 指尖）、Thumb（拇指根 → 拇指尖）
+    d, pn, ax = HANDF[side]
+    wr = J['wrist' + side]
+    bone('Fingers1' + S, wr + d * 0.085, wr + d * 0.14, 'Hand' + S, pn)
+    bone('Fingers2' + S, wr + d * 0.14, wr + d * 0.195, 'Fingers1' + S, pn)
+    bone('Thumb' + S, wr + d * 0.03 + ax * 0.05 + pn * 0.01, wr + d * 0.09 + ax * 0.095 + pn * 0.06, 'Hand' + S, pn)
+    # 握点标记（不带权重）：Grip 在拳头里握柄的洞中心，GripUp 在柄朝镐头那边 0.1 m —— Unity 用它们把冰镐固定在拳头里
+    g, up = GRIP[side]
+    hd = (J['wrist' + side] - J['elbow' + side]).normalized()
+    bone('Grip' + S, g, g + hd * 0.04, 'Hand' + S, FWD)
+    bone('GripUp' + S, g + up * 0.1, g + up * 0.1 + hd * 0.04, 'Grip' + S, FWD)
 bpy.ops.object.mode_set(mode='OBJECT')
 
 # ---- 3. 权重 ----
@@ -171,7 +200,18 @@ for v in me.vertices:
     w = {}
     side = 'L' if c.x > 0 else 'R'
     S = '_' + side
-    if c.z > J['neck'].z - 0.02 and abs(c.x) < 0.16:
+    hand_t = (c - J['wrist' + side]).dot(HANDF[side][0]) if c.x * (1 if side == 'L' else -1) > 0.3 else -1
+    if hand_t > 0.02:
+        # 手：拇指（靠拇指那边、掌心那面的一片）给 Thumb；其余沿手指分 Hand / Fingers1 / Fingers2
+        d, pn, ax = HANDF[side]
+        rel = c - J['wrist' + side]
+        if rel.dot(ax) > 0.075 and rel.dot(pn) > 0.015:
+            k = smooth(0.03, 0.06, hand_t)
+            w = {'Thumb' + S: k, 'Hand' + S: 1 - k}
+        else:
+            wr = J['wrist' + side]
+            w = limb_weights(c, [wr, wr + d * 0.085, wr + d * 0.14, wr + d * 0.25], ['Hand' + S, 'Fingers1' + S, 'Fingers2' + S], 0.02)
+    elif c.z > J['neck'].z - 0.02 and abs(c.x) < 0.16:
         w = limb_weights(c, [J['neck'], J['headBase'], J['headTop']], ['Neck', 'Head'], 0.03)
         k = smooth(J['neck'].z - 0.04, J['neck'].z + 0.02, c.z)   # 脖子根接胸
         w = {n: x * k for n, x in w.items()}

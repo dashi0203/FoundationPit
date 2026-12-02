@@ -28,6 +28,18 @@ namespace FoundationPit.Game
             "Thigh_L", "Shin_L", "Foot_L", "Toe_L", "Thigh_R", "Shin_R", "Foot_R", "Toe_R",
         };
 
+        // 拳头里握着的东西（冰镐）：相对手骨的位置和朝向（静止姿势里由 Grip / GripUp 两根标记骨算出来）
+        // 约定：物体原点 = 握点，+Y = 柄朝镐头，+Z = 镐尖（顺着手指原来的方向）
+        readonly Vector3[] gripLocalPos = new Vector3[2];
+        readonly Quaternion[] gripLocalRot = { Quaternion.identity, Quaternion.identity };
+        public bool HasGrip { get; private set; }
+        // 手指（Fingers1 / Fingers2 / Thumb，2026-12-02 起的模型有）：卷的轴和方向在静止姿势里算好（手的局部坐标）
+        bool hasFingers;
+        readonly Transform[,] fingers = new Transform[2, 3];
+        readonly Quaternion[,] fingerRel = new Quaternion[2, 3];
+        readonly Vector3[] curlAxis = new Vector3[2], thumbAxis = new Vector3[2];
+        readonly float[] gripAmount = new float[2];
+
         float cycle;               // 步态相位（0..1，一个周期 = 左右各一步）
         Vector3 lastPos;
         float walkAmount, hipDrop;
@@ -52,6 +64,24 @@ namespace FoundationPit.Game
                 restPos[n] = Root.InverseTransformPoint(b[n].position);
                 restRot[n] = Quaternion.Inverse(Root.rotation) * b[n].rotation;
             }
+            // 握点：Grip_L / GripUp_L（2026-12-02 起的模型有；旧模型没有就不支持拿镐）
+            var grips = new Dictionary<string, Transform>();
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("Grip")) grips[t.name] = t;
+            HasGrip = true;
+            for (int s = 0; s < 2; s++)
+            {
+                string side = s == 0 ? "L" : "R";
+                if (!grips.TryGetValue("Grip_" + side, out var g) || !grips.TryGetValue("GripUp_" + side, out var gu)) { HasGrip = false; break; }
+                var gp = Root.InverseTransformPoint(g.position);
+                var up = (Root.InverseTransformPoint(gu.position) - gp).normalized;
+                var pick = Vector3.ProjectOnPlane(gp - restPos["Hand_" + side], up).normalized;
+                var axeRest = Quaternion.LookRotation(pick, up);
+                var handRest = restRot["Hand_" + side];
+                gripLocalRot[s] = Quaternion.Inverse(handRest) * axeRest;
+                gripLocalPos[s] = Quaternion.Inverse(handRest) * (gp - restPos["Hand_" + side]);
+            }
+            SetupFingers(model);
             foreach (var r in Root.GetComponentsInChildren<Renderer>(true))
             {
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -65,6 +95,84 @@ namespace FoundationPit.Game
 
         /// <summary>手骨（攀爬时把冰镐挂在手上）。</summary>
         public Transform HandBone(bool left) => Valid ? b[left ? "Hand_L" : "Hand_R"] : null;
+
+        /// <summary>想让握着的东西摆在 (grip, rot)：手腕应该在哪、手应该朝哪（给 HandTargets 用）。</summary>
+        public void HandFromGrip(bool left, Vector3 grip, Quaternion rot, out Vector3 wrist, out Quaternion handRot)
+        {
+            int s = left ? 0 : 1;
+            handRot = rot * Quaternion.Inverse(gripLocalRot[s]);
+            wrist = grip - handRot * gripLocalPos[s];
+        }
+
+        /// <summary>眼睛该在的地方（挂墙时镜头跟着脖子走，放在脖子前上方，免得看进自己身体里）。</summary>
+        public Vector3 EyePoint(Vector3 facing, float forward = 0.12f)
+        {
+            var neck = b["Neck"];
+            var up = (neck.position - b["Chest"].position).normalized;
+            return neck.position + up * 0.13f + facing * forward;
+        }
+
+        /// <summary>现在拳头里握着的东西在哪（按手骨现在的位置和朝向）。</summary>
+        public void GripPose(bool left, out Vector3 pos, out Quaternion rot)
+        {
+            int s = left ? 0 : 1;
+            var hand = b[left ? "Hand_L" : "Hand_R"];
+            pos = hand.position + hand.rotation * gripLocalPos[s];
+            rot = hand.rotation * gripLocalRot[s];
+        }
+
+        /// <summary>
+        /// 手指：四指绕"横过手掌"的轴卷（指尖朝掌心那边转），拇指绕掌心法线转压到握柄上（Blender 里试过：−45° 左右）。
+        /// 往哪边转由"指尖 / 拇指尖靠近握点"来定，所以左右手、FBX 的轴向都不用管。
+        /// </summary>
+        void SetupFingers(GameObject model)
+        {
+            var map = new Dictionary<string, Transform>();
+            foreach (var t in model.GetComponentsInChildren<Transform>(true)) map[t.name] = t;
+            hasFingers = HasGrip;
+            for (int s = 0; s < 2 && hasFingers; s++)
+            {
+                string side = s == 0 ? "L" : "R";
+                string[] names = { "Fingers1_" + side, "Fingers2_" + side, "Thumb_" + side };
+                for (int i = 0; i < 3; i++)
+                {
+                    if (!map.TryGetValue(names[i], out var t)) { hasFingers = false; break; }
+                    fingers[s, i] = t;
+                }
+                if (!hasFingers) break;
+                var handRest = restRot["Hand_" + side];
+                var hp = restPos["Hand_" + side];
+                for (int i = 0; i < 3; i++) fingerRel[s, i] = Quaternion.Inverse(handRest) * (Quaternion.Inverse(Root.rotation) * fingers[s, i].rotation);
+                var k1 = Root.InverseTransformPoint(fingers[s, 0].position);
+                var k2 = Root.InverseTransformPoint(fingers[s, 1].position);
+                var th = Root.InverseTransformPoint(fingers[s, 2].position);
+                var grip = hp + handRest * gripLocalPos[s];
+                var palm = Vector3.forward;                                  // A 字姿势掌心朝前（身体 +Z）
+                var fdir = (k2 - k1).normalized;
+                var tip = k2 + fdir * 0.055f;
+                var axis = Vector3.Cross(fdir, palm).normalized;
+                if (Vector3.Distance(k1 + Quaternion.AngleAxis(60f, axis) * (tip - k1), grip) > Vector3.Distance(k1 + Quaternion.AngleAxis(-60f, axis) * (tip - k1), grip)) axis = -axis;
+                curlAxis[s] = Quaternion.Inverse(handRest) * axis;
+                // 拇指尖大概在：拇指根往手指方向 6 cm、往拇指那边 4.5 cm、往掌心 5 cm
+                var gripUp = handRest * (gripLocalRot[s] * Vector3.up);
+                var ttip = th + fdir * 0.06f + gripUp * 0.045f + palm * 0.05f;
+                var taxis = palm;
+                if (Vector3.Distance(th + Quaternion.AngleAxis(45f, taxis) * (ttip - th), grip) > Vector3.Distance(th + Quaternion.AngleAxis(-45f, taxis) * (ttip - th), grip)) taxis = -taxis;
+                thumbAxis[s] = Quaternion.Inverse(handRest) * taxis;
+            }
+        }
+
+        /// <summary>按 gripAmount 卷手指（在手骨的朝向定了以后调）。</summary>
+        void CurlFingers(int s, string side)
+        {
+            if (!hasFingers) return;
+            var hand = b["Hand_" + side];
+            float g = gripAmount[s];
+            float c1 = 85f * g, c2 = 70f * g, ct = 45f * g;
+            fingers[s, 0].rotation = hand.rotation * Quaternion.AngleAxis(c1, curlAxis[s]) * fingerRel[s, 0];
+            fingers[s, 1].rotation = hand.rotation * Quaternion.AngleAxis(c1 + c2, curlAxis[s]) * fingerRel[s, 1];
+            fingers[s, 2].rotation = hand.rotation * Quaternion.AngleAxis(ct, thumbAxis[s]) * fingerRel[s, 2];
+        }
 
         /// <summary>控制台特写时只画手臂 —— 蒙皮身体没有切口，不用藏（保留接口）。</summary>
         public void ShowTorso(bool show) { }
@@ -157,8 +265,8 @@ namespace FoundationPit.Game
             // ---- 腿 ----
             SolveLimb("Thigh_L", "Shin_L", "Foot_L", footL, rot * Vector3.forward);
             SolveLimb("Thigh_R", "Shin_R", "Foot_R", footR, rot * Vector3.forward);
-            FootPose("L", nL, 0f);
-            FootPose("R", nR, 0.5f);
+            FootPose("L", nL, 0f, hands.HasFeet);
+            FootPose("R", nR, 0.5f, hands.HasFeet);
 
             // ---- 手臂 ----
             for (int s = 0; s < 2; s++)
@@ -170,15 +278,52 @@ namespace FoundationPit.Game
                 var hang = shoulder + rot * new Vector3(sign * 0.08f, -0.55f, 0.05f + armSwing);
                 bool has = s == 0 ? hands.HasLeft : hands.HasRight;
                 var goal = s == 0 ? hands.Left : hands.Right;
-                if (has && hands.Grip > 0f) goal -= (goal - shoulder).normalized * hands.Grip;
+                bool axe = has && hands.HasAxe && HasGrip;
+                if (axe) goal -= b["Hand_" + side].rotation * gripLocalPos[s];   // 握点 → 腕（用上一帧手的朝向，差一帧看不出来）
+                else if (has && hands.Grip > 0f) goal -= (goal - shoulder).normalized * hands.Grip;
                 var target = has ? Vector3.Lerp(hang, goal, hands.Weight) : hang;
                 if (!handInit) handPos[s] = target;
                 handPos[s] = Vector3.Lerp(handPos[s], target, 1f - Mathf.Exp(-dt * (has ? 16f : 9f)));
                 var pole = rot * new Vector3(sign * 0.4f, -0.3f, -0.8f);   // 肘朝后、略朝外
+                if (has && (hands.HasHandRot || axe)) pole = rot * new Vector3(sign * 0.75f, -0.55f, -0.35f);   // 举着镐：肘朝外下
                 SolveLimb("UpperArm_" + side, "ForeArm_" + side, "Hand_" + side, handPos[s], pole);
-                var inward = rot * new Vector3(-sign, 0f, 0f);
-                var palm = has && hands.HasPalm ? Vector3.Slerp(inward, s == 0 ? hands.PalmLeft : hands.PalmRight, hands.Weight) : inward;
-                TwistForearm(side, palm);
+                if (axe)
+                {
+                    // 手先顺着前臂，再最小地转：柄对上"握点 → 镐头"，然后绕柄把镐尖转到想要的方向；扭转分给前臂
+                    var foreT = b["ForeArm_" + side];
+                    var baseRot = foreT.rotation * Quaternion.Inverse(rot * restRot["ForeArm_" + side]) * (rot * restRot["Hand_" + side]);
+                    var gripNow = b["Hand_" + side].position + baseRot * gripLocalPos[s];
+                    var headWant = s == 0 ? hands.AxeHeadLeft : hands.AxeHeadRight;
+                    var pickWant = s == 0 ? hands.AxePickLeft : hands.AxePickRight;
+                    var u = headWant - gripNow;
+                    u = u.sqrMagnitude > 1e-6f ? u.normalized : baseRot * (gripLocalRot[s] * Vector3.up);
+                    var up0 = baseRot * (gripLocalRot[s] * Vector3.up);
+                    var r1 = Quaternion.FromToRotation(up0, u) * baseRot;
+                    var pick0 = Vector3.ProjectOnPlane(r1 * (gripLocalRot[s] * Vector3.forward), u);
+                    var pickW = Vector3.ProjectOnPlane(pickWant, u);
+                    var hr = r1;
+                    if (pick0.sqrMagnitude > 1e-6f && pickW.sqrMagnitude > 1e-6f) hr = Quaternion.AngleAxis(Vector3.SignedAngle(pick0, pickW, u), u) * r1;
+                    var palmWant = hr * Quaternion.Inverse(rot * restRot["Hand_" + side]) * (rot * Vector3.forward);
+                    TwistForearm(side, palmWant);
+                    b["Hand_" + side].rotation = hr;
+                }
+                else if (has && hands.HasHandRot)
+                {
+                    // 手的朝向直接给（由镐的摆法反推）：前臂先绕轴转到对应的掌心方向，手骨再设成目标朝向
+                    var hr = s == 0 ? hands.HandRotLeft : hands.HandRotRight;
+                    var palmWant = hr * Quaternion.Inverse(rot * restRot["Hand_" + side]) * (rot * Vector3.forward);
+                    TwistForearm(side, palmWant);
+                    b["Hand_" + side].rotation = Quaternion.Slerp(b["Hand_" + side].rotation, hr, hands.Weight);
+                }
+                else
+                {
+                    var inward = rot * new Vector3(-sign, 0f, 0f);
+                    var palm = has && hands.HasPalm ? Vector3.Slerp(inward, s == 0 ? hands.PalmLeft : hands.PalmRight, hands.Weight) : inward;
+                    TwistForearm(side, palm);
+                }
+                // 手指：握着东西（镐）就攥紧，空手半松
+                gripAmount[s] = Mathf.MoveTowards(gripAmount[s], has && (hands.HasHandRot || hands.HasAxe) ? 1f : 0.3f, dt * 6f);
+                CurlFingers(s, side);
             }
             handInit = true;
         }
@@ -228,11 +373,11 @@ namespace FoundationPit.Game
         }
 
         /// <summary>脚：贴着地面的坡度；摆动时脚尖先翘后压（离地时踮脚尖）。</summary>
-        void FootPose(string side, Vector3 groundNormal, float offset)
+        void FootPose(string side, Vector3 groundNormal, float offset, bool onWall = false)
         {
             var rot = Root.rotation;
             float p = Mathf.Repeat(cycle + offset, 1f);
-            float pitch = 0f;
+            float pitch = onWall ? 18f : 0f;   // 挂在墙上：脚尖朝下踢进冰里（冰爪前齿）
             // 绕身体的左右轴（+X）转：正 = 脚尖朝下
             if (p > 0.5f && p < 0.62f) pitch = Mathf.Sin((p - 0.5f) / 0.12f * Mathf.PI) * 25f * walkAmount;     // 蹬地：脚跟抬、脚尖朝下
             else if (p >= 0.62f) pitch = -Mathf.Sin((p - 0.62f) / 0.38f * Mathf.PI) * 12f * walkAmount;       // 摆动：脚尖翘

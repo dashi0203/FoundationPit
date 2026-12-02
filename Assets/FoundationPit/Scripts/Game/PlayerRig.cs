@@ -46,6 +46,8 @@ namespace FoundationPit.Game
         float focusYaw, focusPitch;   // 特写时按住右键转头
         public const float FocusFov = 82f;
         public const float NormalFov = 70f;
+        /// <summary>平时的视野（IceLab 的面板能调）。</summary>
+        public float BaseFov = NormalFov;
         float fallStartY;
         public float LastFallDistance { get; private set; }
 
@@ -168,7 +170,7 @@ namespace FoundationPit.Game
                 eye = Mathf.MoveTowards(eye, StandEye, dt * 3.5f);
                 Cam.transform.position = transform.position + Vector3.up * eye;
                 Cam.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
-                Cam.fieldOfView = NormalFov;
+                Cam.fieldOfView = BaseFov;
                 return;
             }
             // 1. 跟着平台走
@@ -253,7 +255,7 @@ namespace FoundationPit.Game
             var fRot = focusRot * Quaternion.Euler(focusPitch, focusYaw, 0f);
             cam.position = Vector3.Lerp(normalPos, focusPos, k);
             cam.rotation = Quaternion.Slerp(normalRot, fRot, k);
-            Cam.fieldOfView = Mathf.Lerp(NormalFov, FocusFov, k);
+            Cam.fieldOfView = Mathf.Lerp(BaseFov, FocusFov, k);
         }
 
         /// <summary>在平台局部坐标里的位置（算质心用）。</summary>

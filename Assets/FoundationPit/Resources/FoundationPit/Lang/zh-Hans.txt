@@ -83,6 +83,11 @@ IceLab — Tab or hold Alt: free the mouse	攀冰实验场景 —— Tab 或按�
 Carried weight {0} kg	背的重量 {0} kg
 Infinite stamina	无限体力
 Stamina drain × {0}	体力消耗 × {0}
+Field of view {0}°	视野 {0}°
+Swing reach {0} m (arm + axe is about 1.1 m)	出手范围 {0} m（手臂 + 镐大约 1.1 m）
+Hang range: shoulder to grip {0} m	挂着的范围：肩到握点 {0} m
+Lean back when looking down {0}°	往下看时上身后仰 {0}°
+Camera in front of the neck {0} m	镜头在脖子前面 {0} m
 on foot	走路
 hanging	挂着
 lunging	跳起插镐
@@ -248,20 +253,3 @@ front-left (1)	左前（1 号）
 front-right (2)	右前（2 号）
 rear-right (3)	右后（3 号）
 rear-left (4)	左后（4 号）
-# 代码里已经不用的（保留备查）
-#Ready. Face the ice and swing with LMB / RMB.	好了。面朝冰壁，用左键 / 右键挥镐。
-#Hard brittle ice — 2–3 swings	又硬又脆的冰 —— 要打 2–3 下
-#Good ice — one swing	好冰 —— 一下就稳
-#Rotten ice — sticks, then slides out	腐冰 —— 插得进去，但会慢慢滑出来
-#(out of reach)	（够不着）
-#That's the only axe holding you.	你就靠这一只镐挂着。
-#Too tired to swing.	累得挥不动了。
-#Need both axes in, and the stamina, to lunge.	要两只镐都插着、体力也够，才能跳起来插镐。
-#The axe ripped out of the rotten ice!	镐从腐冰里滑出来了！
-#crampons in	冰爪踩住了
-#LMB / RMB: swing left / right axe at the ice	左键 / 右键：挥左镐 / 右镐砸冰
-#LMB / RMB: re-swing an axe (the other one must hold) · Space: lunge · C: let go · W: climb over the top	左键 / 右键：拔出一只镐重新挥（另一只要插着）· 空格：跳起插镐 · C：松手 · W：翻上去
-#Now! LMB / RMB to stick an axe	就现在！左键 / 右键插镐
-#Falling — LMB / RMB to try to catch the ice	在往下掉 —— 左键 / 右键试着插住冰
-#IceLab — Tab: free the mouse	攀冰实验场景 —— Tab：放出鼠标
-#Time {0}:00 · 0 °C line at {1} m	时间 {0}:00 · 0 °C 线在 {1} m

@@ -83,6 +83,11 @@ IceLab — Tab or hold Alt: free the mouse	Ледовый полигон — Tab
 Carried weight {0} kg	Груз за спиной {0} кг
 Infinite stamina	Бесконечные силы
 Stamina drain × {0}	Расход сил × {0}
+Field of view {0}°	Поле зрения {0}°
+Swing reach {0} m (arm + axe is about 1.1 m)	Дальность удара {0} м (рука + ледоруб ≈ 1,1 м)
+Hang range: shoulder to grip {0} m	Вис: от плеча до хвата {0} м
+Lean back when looking down {0}°	Отклон корпуса при взгляде вниз {0}°
+Camera in front of the neck {0} m	Камера перед шеей {0} м
 on foot	пешком
 hanging	на стене
 lunging	рывок
@@ -248,20 +253,3 @@ front-left (1)	передний левый (1)
 front-right (2)	передний правый (2)
 rear-right (3)	задний правый (3)
 rear-left (4)	задний левый (4)
-# 代码里已经不用的（保留备查）
-#Ready. Face the ice and swing with LMB / RMB.	Готово. Встаньте лицом ко льду и бейте ЛКМ / ПКМ.
-#Hard brittle ice — 2–3 swings	Твёрдый хрупкий лёд — 2–3 удара
-#Good ice — one swing	Хороший лёд — один удар
-#Rotten ice — sticks, then slides out	Гнилой лёд — держит, потом выскальзывает
-#(out of reach)	(не достать)
-#That's the only axe holding you.	Только этот ледоруб вас и держит.
-#Too tired to swing.	Нет сил на замах.
-#Need both axes in, and the stamina, to lunge.	Для рывка нужны оба ледоруба во льду и силы.
-#The axe ripped out of the rotten ice!	Ледоруб вырвался из гнилого льда!
-#crampons in	кошки держат
-#LMB / RMB: swing left / right axe at the ice	ЛКМ / ПКМ: удар левым / правым ледорубом
-#LMB / RMB: re-swing an axe (the other one must hold) · Space: lunge · C: let go · W: climb over the top	ЛКМ / ПКМ: перебить ледоруб (второй должен держать) · Пробел: рывок · C: отпустить · W: выбраться наверх
-#Now! LMB / RMB to stick an axe	Сейчас! ЛКМ / ПКМ — вбить ледоруб
-#Falling — LMB / RMB to try to catch the ice	Падаете — ЛКМ / ПКМ, чтобы зацепиться
-#IceLab — Tab: free the mouse	Ледовый полигон — Tab: освободить мышь
-#Time {0}:00 · 0 °C line at {1} m	Время {0}:00 · нулевая изотерма на {1} м

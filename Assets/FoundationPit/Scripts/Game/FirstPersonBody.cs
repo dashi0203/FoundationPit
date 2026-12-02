@@ -68,6 +68,13 @@ namespace FoundationPit.Game
             public Vector3 FootLeft, FootRight;
             public bool HasFacing;
             public Vector3 Facing;
+            // 直接指定手的朝向（世界旋转；Left / Right 这时是腕的位置，Grip 不用）
+            public bool HasHandRot;
+            public Quaternion HandRotLeft, HandRotRight;
+            // 拳头里握着冰镐（只有 SkinnedBody 认）：Left / Right 是握点，AxeHead 是镐头该在的地方，AxePick 是镐尖大致朝哪。
+            // 手先按前臂自然的方向，再用最小的转动让柄对上"握点 → 镐头"、绕柄转到镐尖朝向 —— 手腕和柄的角度由 IK 决定，不是固定的。
+            public bool HasAxe;
+            public Vector3 AxeHeadLeft, AxeHeadRight, AxePickLeft, AxePickRight;
         }
 
         public FirstPersonBody(Transform parent)
