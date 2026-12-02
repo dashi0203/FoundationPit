@@ -30,7 +30,7 @@ namespace FoundationPit.Game
 
         float timeScale = 1f, acc, simTime, draft = 0.5f, vibration = 1f;
         Transform comMark;
-        float platformHalf = WorldLayout.PlatformHalf, pendingHalf = -1f; // 平台半宽：1.5 = 3 × 3 m
+        float platformHalf = 0.875f, pendingHalf = -1f; // 平台半宽：默认 1.75 m 见方（2026-12-02 用户定）；1.5 = 3 × 3 m
         RailStyle railStyle = RailStyle.ToeOnly; // 默认没有护栏，只有 10 cm 踢脚板（2026-12-01 用户定试这个）
         bool paused, follow = true;
         int stepRequests;
