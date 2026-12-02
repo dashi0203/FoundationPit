@@ -108,6 +108,7 @@
 
 | id | 说明 |
 |---|---|
+| `recycler_skinned` | 第一人称身体（2026-12-02 起）：`Tools/ArtGen/make_skinned_body.py` 从 Recycler.blend 生成。21 根骨骼（Hips、Spine、Chest、Neck、Head、Clavicle / UpperArm / ForeArm / Hand、Thigh / Shin / Foot / Toe，左右用 `_L` / `_R`），膝、肘、髋、肩补了切线（348 个顶点），权重按部位算、关节处平滑过渡。Unity 侧 `Game/SkinnedBody.cs` 用代码转骨骼（腿、手臂两段 IK，脚踩真实地面），不用动画状态机。姿势检查图 `Docs/ArtPreview/recycler_skinned_poses.png`。 |
 | `recycler_idle` | 用 `Art/Characters/Recycler/Recycler.blend` 改出一个手臂垂下来的站立姿势（不用骨骼，直接改顶点），给 NPC 站着用。 |
 
 ### 代码要用的贴图（无缝平铺，128 px）

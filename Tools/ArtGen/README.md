@@ -78,6 +78,7 @@ python3 -I make_docs.py ../../Docs/ArtPreview ../../Docs
 | `assets_town.py` | 小镇：配给站、收购车、楼、锅炉房、小屋、标语牌、路灯、电线杆、公交站、栅栏、雪堆 |
 | `assets_under.py` | 坑里和地下的道具：脚手架、冰、床、柜子、工作台、防爆门、壁灯、管道、标语 |
 | `build_models.py` | 建模 + 导出 FBX（每个资产一个对象，材质名 = 贴图文件名，不嵌贴图） |
+| `make_skinned_body.py` | `recycler_skinned`：带骨骼的蒙皮第一人称身体（骨架、关节补切线、按部位算权重、导出 FBX；`-- src.blend out.fbx 预览目录` 会摆姿势渲染检查） |
 | `make_recycler.py` | `recycler_idle`：以肩关节为轴把手臂往下转（直接改顶点） |
 | `render_previews.py` | FBX 统计 + 预览渲染 |
 | `check_keypoints.py` | 关键点实测 |

@@ -12,7 +12,18 @@ namespace FoundationPit.Game
     ///  - 头（连同头盔）不画，免得挡住相机；身体整体往后挪一点，低头时看得到胸口和腿，不会看进躯干里面。
     /// 静止姿势是 A 字（手臂斜向下），所有方向都在"身体根节点"的坐标里记录，转起来不依赖 FBX 的轴向。
     /// </summary>
-    public sealed class FirstPersonBody
+    /// <summary>第一人称身体的接口：蒙皮的 SkinnedBody（现在用的）和刚性分段的 FirstPersonBody（模型缺失时的后备）。</summary>
+    public interface IBody
+    {
+        Transform Root { get; }
+        bool Valid { get; }
+        void ShowTorso(bool show);
+        float RequiredLean(bool left, Vector3 p);
+        bool CanReach(bool left, Vector3 p, Vector3 cameraPos);
+        void Update(float dt, PlayerRig player, float backOffset, float crouch, float lean, FirstPersonBody.HandTargets hands);
+    }
+
+    public sealed class FirstPersonBody : IBody
     {
         static readonly (string part, string parent)[] Hierarchy =
         {
@@ -23,7 +34,7 @@ namespace FoundationPit.Game
             ("Thigh.R", "Torso"), ("Shin.R", "Thigh.R"), ("Foot.R", "Shin.R"),
         };
 
-        public readonly Transform Root;
+        public Transform Root { get; }
         readonly Dictionary<string, Transform> parts = new Dictionary<string, Transform>();
         readonly Dictionary<string, Vector3> pivot = new Dictionary<string, Vector3>(); // 静止姿势，根节点坐标
         readonly Dictionary<string, Quaternion> restRel = new Dictionary<string, Quaternion>(); // 静止姿势的旋转，相对身体根节点

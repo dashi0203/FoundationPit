@@ -25,7 +25,7 @@ namespace FoundationPit.Game
         SnowField snowField;
         SnowView snowView;
         readonly System.Collections.Generic.List<Vector3> snowPressers = new System.Collections.Generic.List<Vector3>();
-        FirstPersonBody body;
+        IBody body;
         ConsoleView.Control handControl;
         float handWeight;
         float bodyLean; // 伸手够控制台时上身前倾的角度（度）
@@ -104,7 +104,10 @@ namespace FoundationPit.Game
 
             player = PlayerRig.Create(transform, world.StartPoint, 200f);
             player.RideCandidate = hoistView.Platform;
-            body = new FirstPersonBody(transform);
+            // 身体：带骨骼的蒙皮（recycler_skinned）；模型缺失时退回刚性分段（recycler_rig）
+            var skinned = new SkinnedBody(transform);
+            if (skinned.Valid) body = skinned;
+            else { Object.Destroy(skinned.Root.gameObject); body = new FirstPersonBody(transform); }
             Picking.Ignore.Clear();
             Picking.Ignore.Add(player.transform); // 角色碰撞体、相机、头灯
             Picking.Ignore.Add(body.Root);
